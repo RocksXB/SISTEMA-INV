@@ -100,6 +100,25 @@ beforeEach(async () => {
   });
 });
 
+describe("mapa da campanha", () => {
+  it("permite consultar o mapa, mas só o GM altera locais e pastas", async () => {
+    const gm = environment.authenticatedContext("admin").firestore();
+    const player = environment.authenticatedContext("alice").firestore();
+    const anonymous = environment.unauthenticatedContext().firestore();
+    const path = "mapEntries/42d4d247-8b33-45f9-ab1e-d4977df94210";
+    const value = { revision: 1, payload: JSON.stringify({ name: "Porto", kind: "place" }) };
+    await assertFails(setDoc(doc(player, path), value));
+    await assertSucceeds(setDoc(doc(gm, path), value));
+    await assertSucceeds(getDocs(collection(player, "mapEntries")));
+    await assertFails(getDoc(doc(anonymous, path)));
+    await assertFails(updateDoc(doc(player, path), { revision: 2 }));
+    await assertFails(updateDoc(doc(gm, path), { revision: 1 }));
+    await assertSucceeds(updateDoc(doc(gm, path), { revision: 2 }));
+    await assertFails(deleteDoc(doc(player, path)));
+    await assertSucceeds(deleteDoc(doc(gm, path)));
+  });
+});
+
 describe("aparicaoSquads Firestore Rules", () => {
   it("permite ao GM gerenciar equipes e aos jogadores consultar a lista", async () => {
     const admin = environment.authenticatedContext("admin").firestore();

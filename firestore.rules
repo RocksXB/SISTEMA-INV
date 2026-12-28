@@ -181,6 +181,19 @@ service cloud.firestore {
         && request.resource.data.get('createdAt', null) == resource.data.get('createdAt', null);
       allow delete: if admin();
     }
+    match /mapEntries/{entryId} {
+      function validEntry() {
+        return entryId.matches('^[a-f0-9-]{36}$')
+          && request.resource.data.keys().hasOnly(['revision', 'payload'])
+          && request.resource.data.revision is int
+          && request.resource.data.payload is string
+          && request.resource.data.payload.size() <= 70000;
+      }
+      allow read: if signedIn() && profile().data.role in ['admin', 'player'];
+      allow create: if admin() && validEntry() && request.resource.data.revision == 1;
+      allow update: if admin() && validEntry() && request.resource.data.revision == resource.data.revision + 1;
+      allow delete: if admin();
+    }
     match /npcGmNotes/{npcId} {
       function validNote() {
         return npcId.matches('^[0-9]{19}$')

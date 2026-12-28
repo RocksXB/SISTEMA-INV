@@ -1,6 +1,5 @@
 export const maxNpcPortrait = 8 * 1024 * 1024;
 const maxPortraitSource = 24 * 1024 * 1024;
-const maxDimension = 960;
 
 export function portraitSourceLimit(compress: boolean) {
   return compress ? maxPortraitSource : maxNpcPortrait;
@@ -24,7 +23,7 @@ async function isAnimated(image: Blob) {
   return false;
 }
 
-export async function prepareNpcPortrait(source: Blob, compress: boolean): Promise<Blob> {
+export async function prepareNpcPortrait(source: Blob, compress: boolean, maxDimension = 960): Promise<Blob> {
   if (source.size > portraitSourceLimit(compress)) {
     throw Error(compress ? "Selecione uma imagem de até 24 MB para comprimir." : "O retrato original deve ter até 8 MB.");
   }
