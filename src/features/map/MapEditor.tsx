@@ -79,7 +79,7 @@ export function MapEditor({ initial, folders, categories, onClose, onSave }: Pro
 
   return <Modal title={title} className="atlas-modal atlas-edit" onClose={() => { if (!busy) onClose(); }}>
     <form onSubmit={submit}>
-      <fieldset disabled={!!busy} className="atlas-inputs">
+      <div className="atlas-scroll"><fieldset disabled={!!busy} className="atlas-inputs">
         <label>Nome<input value={entry.name} required maxLength={120} placeholder={folder ? "Ex. Cidades costeiras" : "Ex. Baía de Ferro"}
           onChange={e => patch({ name: e.target.value })} /></label>
         {!folder && <div className="atlas-pair">
@@ -140,7 +140,7 @@ export function MapEditor({ initial, folders, categories, onClose, onSave }: Pro
           <button type="button" className="atlas-btn" disabled={entry.fields.length >= 20}
             onClick={() => patch({ fields: [...entry.fields, ["", ""]] })}><Plus /> Adicionar campo</button>
         </>}
-      </fieldset>
+      </fieldset></div>
       {error && <div className="form-error" role="alert">{error}</div>}
       <footer className="atlas-actions">
         <button type="button" disabled={!!busy} className="atlas-btn" onClick={onClose}>Cancelar</button>

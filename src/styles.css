@@ -1404,8 +1404,8 @@ dd {
     color: #a8c3cf;
   }
   .mobile-nav > button { display: none; }
-  .mobile-nav { overflow-x: auto; gap: 12px; padding-inline: 10px; justify-content: safe space-around; }
-  .mobile-nav a { padding-block: 15px; }
+  .mobile-nav { gap: 6px; padding-inline: 6px; }
+  .mobile-nav a { padding-block: 12px; }
   .notification {
     bottom: 75px;
   }
@@ -1492,6 +1492,14 @@ dd {
   }
 }
 @media (max-width: 430px) {
+  .mobile-nav {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    text-align: center;
+    height: 70px;
+    gap: 0;
+  }
+  .mobile-nav a { padding-block: 9px; }
   .brand small {
     display: none;
   }
