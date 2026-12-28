@@ -182,8 +182,8 @@ function MapCatalog({ entries, gm, save }: Props) {
         <div className="atlas-meta"><MapPin /> {detail.category || "Local"}
           {tree.parent(detail) && <button className="atlas-back" onClick={() => browse(detail.folder)}><Folder /> {tree.label(detail.folder)}</button>}
         </div>
-        {detail.description && <p>{detail.description}</p>}
         <dl>{detail.fields.map(([label, value], i) => <div key={i}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+        {detail.description && <p>{detail.description}</p>}
         {controls(detail)}
       </section>
     </Modal>}
