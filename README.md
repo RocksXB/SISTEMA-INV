@@ -635,8 +635,10 @@ uploads do site a 3 GB. O editor oferece compressão automática ou envio do ori
 ### Mapa da campanha
 
 Em `/mapa`, GM e jogadores consultam os locais e pastas de `mapEntries`.
-Somente o GM edita. Cada local guarda a referência à pasta e até oito imagens.
-Sem uma pasta correspondente, ele aparece na raiz. As imagens usam a sessão
+Somente o GM edita. Locais e subpastas usam o campo `folder` para indicar a
+pasta superior. Mover uma pasta mantém todos os seus descendentes. Ao excluir
+uma pasta, os filhos diretos aparecem na raiz. Cada local aceita até oito imagens.
+As imagens usam a sessão
 privada e a cota compartilhada de 3 GB do bucket de Aparições. A função
 `/api/aparicoes/mapa/{id}` salva a revisão com uma condição de concorrência
 e libera as imagens substituídas após a gravação. Publique a regra

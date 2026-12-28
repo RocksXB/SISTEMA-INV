@@ -6,7 +6,7 @@ const entry = { kind: "place", name: "Baía", description: "", folder: "", categ
   accent: "cyan", fields: [["Região", "Sul"]], images: ["new-0"], revision: 0 };
 const photo = new Blob([new Uint8Array([137,80,78,71,13,10,26,10,0])], { type: "image/png" });
 
-function setup(role = "admin") {
+function setup(role = "admin", parents = new Map()) {
   const objects = new Map();
   const bucket = {
     async get(key) { return objects.get(key); },
@@ -23,9 +23,24 @@ function setup(role = "admin") {
   let conflict = false;
   vi.stubGlobal("fetch", async (url, options) => {
     if (url.includes("/users/")) return Response.json({fields:{role:{stringValue:role}}});
+    if (url.endsWith(":beginTransaction")) return Response.json({ transaction: "abc==" });
+    if (url.endsWith(":rollback")) return Response.json({});
+    if (url.endsWith(":commit")) {
+      const { transaction, writes } = JSON.parse(options.body);
+      if (transaction !== "abc==" || writes[0].currentDocument.updateTime !== stored.updateTime ||
+          writes[0].update.name !== stored.name) return Response.json({}, { status: 409 });
+      stored = { ...writes[0].update, updateTime: "changed" };
+      return Response.json({});
+    }
+    const target = new URL(url).pathname.split("/").pop();
+    if (target !== id) {
+      const parent = parents.get(target);
+      return parent ? Response.json({ fields: { payload: { stringValue: JSON.stringify(parent) } } })
+        : Response.json({}, { status: 404 });
+    }
     if (options.method === "PATCH") {
       if (conflict) return Response.json({}, { status: 409 });
-      stored = { ...JSON.parse(options.body), updateTime: "time" };
+      stored = { ...JSON.parse(options.body), updateTime: "time", name: "projects/demo/databases/(default)/documents/mapEntries/" + id };
     } else if (options.method === "DELETE") {
       stored = undefined;
       return Response.json({});
@@ -47,6 +62,22 @@ function setup(role = "admin") {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("imagens do mapa", () => {
+  it("aceita subpastas e rejeita mover uma pasta para dentro de uma descendente", async () => {
+    const root = "42d4d247-8b33-45f9-ab1e-d4977df94211";
+    const child = "42d4d247-8b33-45f9-ab1e-d4977df94212";
+    const grandchild = "42d4d247-8b33-45f9-ab1e-d4977df94213";
+    const { send } = setup("admin", new Map([
+      [root, { kind: "folder", folder: "" }],
+      [child, { kind: "folder", folder: id }],
+      [grandchild, { kind: "folder", folder: child }],
+    ]));
+    const folder = { ...entry, kind: "folder", images: [], folder: root };
+    expect((await send(folder)).status).toBe(200);
+    expect((await send({ ...folder, folder: id, revision: 1 })).status).toBe(400);
+    expect((await send({ ...folder, folder: grandchild, revision: 1 })).status).toBe(400);
+    expect((await send({ ...folder, folder: "", revision: 1 })).status).toBe(200);
+    expect((await send({ ...folder, revision: 2 })).status).toBe(200);
+  });
   it("bloqueia gravações de jogadores antes de enviar imagens ao bucket", async () => {
     const { send, objects } = setup("player");
     expect((await send(entry)).status).toBe(403);

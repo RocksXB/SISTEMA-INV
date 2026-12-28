@@ -4,6 +4,7 @@ import { Modal } from "../../components/Ui";
 import { npcAccents, type NpcAccent } from "../../config/npcAccents";
 import { fetchNpcImage, normalizeNpcText, portraitSrc } from "../../services/aparicoesService";
 import { maxImages, type MapEntry } from "../../utils/mapEntry";
+import type { MapTree } from "../../utils/mapTree";
 import { portraitSourceLimit, prepareNpcPortrait } from "../aparicoes/portraitCompression";
 
 type Picture = string | Blob;
@@ -20,12 +21,12 @@ function Preview({ picture }: { picture: Picture }) {
 
 type Props = {
   initial: MapEntry;
-  folders: MapEntry[];
+  tree: MapTree;
   categories: string[];
   onClose: () => void;
   onSave: (entry: MapEntry, photos: Picture[]) => Promise<void>;
 };
-export function MapEditor({ initial, folders, categories, onClose, onSave }: Props) {
+export function MapEditor({ initial, tree, categories, onClose, onSave }: Props) {
   const [entry, setEntry] = useState(initial);
   const [photos, setPhotos] = useState<Picture[]>(initial.images);
   const [compress, setCompress] = useState(true);
@@ -33,6 +34,8 @@ export function MapEditor({ initial, folders, categories, onClose, onSave }: Pro
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const folder = entry.kind === "folder";
+  const destinations = tree.destinations(entry.id);
+  const missing = !!entry.folder && !destinations.some(f => f.id === entry.folder);
   const title = folder ? (entry.revision ? "Editar pasta" : "Nova pasta") : (entry.revision ? "Editar local" : "Novo local");
   const limit = folder ? 1 : maxImages;
   const patch = (value: Partial<MapEntry>) => setEntry(old => ({ ...old, ...value }));
@@ -63,8 +66,10 @@ export function MapEditor({ initial, folders, categories, onClose, onSave }: Pro
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || !entry.name.trim()) return;
-    if (folder && folders.some(f => f.id !== entry.id && normalizeNpcText(f.name) === normalizeNpcText(entry.name.trim()))) {
-      setError("Já existe uma pasta com esse nome."); return;
+    if (missing) { setError("Escolha uma pasta disponível."); return; }
+    if (folder && tree.folders.some(f => f.id !== entry.id && tree.parent(f) === entry.folder &&
+      normalizeNpcText(f.name) === normalizeNpcText(entry.name.trim()))) {
+      setError("Já existe uma pasta com esse nome neste destino."); return;
     }
     if (entry.fields.some(([label]) => !label.trim())) { setError("Dê um nome a cada campo."); return; }
     setBusy("Salvando…");
@@ -82,15 +87,16 @@ export function MapEditor({ initial, folders, categories, onClose, onSave }: Pro
       <div className="atlas-scroll"><fieldset disabled={!!busy} className="atlas-inputs">
         <label>Nome<input value={entry.name} required maxLength={120} placeholder={folder ? "Ex. Cidades costeiras" : "Ex. Baía de Ferro"}
           onChange={e => patch({ name: e.target.value })} /></label>
-        {!folder && <div className="atlas-pair">
-          <label>Pasta<select value={entry.folder} onChange={e => patch({ folder: e.target.value })}>
-            <option value="">Sem pasta</option>
-            {folders.map(f => <option value={f.id} key={f.id}>{f.name}</option>)}
+        <div className={folder ? undefined : "atlas-pair"}>
+          <label>{folder ? "Pasta superior" : "Pasta"}<select value={entry.folder} onChange={e => patch({ folder: e.target.value })}>
+            <option value="">Mapa (raiz)</option>
+            {missing && <option value={entry.folder} disabled>Escolha outro destino</option>}
+            {destinations.map(f => <option value={f.id} key={f.id}>{f.label}</option>)}
           </select></label>
-          <label>Categoria<input list="map-categories" maxLength={60} value={entry.category}
-            onChange={e => patch({ category: e.target.value })} placeholder="Ex. Cidade, templo, base" /></label>
+          {!folder && <label>Categoria<input list="map-categories" maxLength={60} value={entry.category}
+            onChange={e => patch({ category: e.target.value })} placeholder="Ex. Cidade, templo, base" /></label>}
           <datalist id="map-categories">{categories.map(category => <option key={category} value={category} />)}</datalist>
-        </div>}
+        </div>
         <div className="atlas-colors" role="group" aria-label="Cor de destaque">
           <span>Cor de destaque</span>
           {(Object.keys(npcAccents) as NpcAccent[]).map(color => <button key={color} type="button"

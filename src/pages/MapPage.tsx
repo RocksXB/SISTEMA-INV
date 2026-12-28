@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Compass, Folder, FolderPlus, Images, MapPin, Pencil, Plus, Search, Trash2, ZoomIn } from "lucide-react";
 import { CatalogOrder } from "../components/CatalogOrder";
 import { ErrorState, Loading, Modal } from "../components/Ui";
@@ -9,6 +9,7 @@ import { normalizeNpcText, portraitSrc } from "../services/aparicoesService";
 import { changeMap, watchMap } from "../services/mapService";
 import { compareCatalogEntries, type CatalogSort } from "../utils/catalogSort";
 import type { MapEntry } from "../utils/mapEntry";
+import { mapTree } from "../utils/mapTree";
 import "./map.css";
 
 const color = (item: MapEntry) => ({ "--ink": npcAccents[item.accent][1] } as CSSProperties);
@@ -64,26 +65,27 @@ function MapCatalog({ entries, gm, save }: Props) {
   const [removing, setRemoving] = useState<MapEntry>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const ordered = [...entries].sort((a, b) => compareCatalogEntries(sort, a, b));
-  const folders = ordered.filter(e => e.kind === "folder");
-  const folderNames = new Map(folders.map(e => [e.id, e.name]));
-  const folder = folders.find(e => e.id === folderId);
+  const ordered = useMemo(() => [...entries].sort((a, b) => compareCatalogEntries(sort, a, b)), [entries, sort]);
+  const tree = useMemo(() => mapTree(ordered), [ordered]);
+  const folder = tree.byId.get(folderId);
+  const current = folder?.id ?? "";
   const places = ordered.filter(e => e.kind === "place");
   const detail = places.find(e => e.id === detailId);
   const categories = (items: MapEntry[]) => [...new Set(items.map(e => e.category).filter(Boolean))].sort((a,b) => a.localeCompare(b, "pt-BR"));
-  const scope = folder ? places.filter(e => e.folder === folder.id) : places;
+  const scope = places.filter(e => tree.within(e, current));
   const filters = categories(scope);
   const active = filters.includes(category) ? category : "";
   const words = normalizeNpcText(search).trim().split(/\s+/).filter(Boolean);
   const matches = (e: MapEntry) => {
-    const text = normalizeNpcText([e.name, e.category, folderNames.get(e.folder), e.description, ...e.fields.flat()].join(" "));
+    const text = normalizeNpcText([e.name, e.category, tree.label(tree.parent(e)), e.description, ...e.fields.flat()].join(" "));
     return words.every(word => text.includes(word));
   };
   const filtered = scope.filter(matches);
   const visible = filtered.filter(e => !active || e.category === active);
   const showAll = !!active || words.length > 0;
-  const cards = folder || showAll ? visible : visible.filter(e => !folderNames.has(e.folder));
-  const visibleFolders = folder || active ? [] : folders.filter(matches);
+  const cards = showAll ? visible : visible.filter(e => tree.parent(e) === current);
+  const visibleFolders = active ? [] : tree.folders.filter(f => words.length
+    ? tree.within(f, current) && matches(f) : tree.parent(f) === current);
   function browse(id = "") {
     setFolder(id);
     setCategory("");
@@ -91,11 +93,11 @@ function MapCatalog({ entries, gm, save }: Props) {
     setDetail("");
   }
   function edit(item: MapEntry) {
-    setEditor({ ...item, folder: folderNames.has(item.folder) ? item.folder : "" });
+    setEditor({ ...item, folder: tree.parent(item) });
   }
   function create(kind: MapEntry["kind"]) {
     edit({ id: crypto.randomUUID(), kind, name: "", description: "", category: kind === "place" ? active : "",
-      folder: kind === "place" ? folder?.id || "" : "", accent: folder?.accent ?? "cyan",
+      folder: current, accent: folder?.accent ?? "cyan",
       images: [], fields: [], revision: 0, createdAt: 0 });
   }
   async function remove() {
@@ -119,7 +121,7 @@ function MapCatalog({ entries, gm, save }: Props) {
     <div className="page-heading atlas-heading">
       <div><h1>Mapa</h1><p>Locais da campanha</p></div>
       {gm && <div className="atlas-actions">
-        {!folder && <button className="atlas-btn" onClick={() => create("folder")}><FolderPlus /> Nova pasta</button>}
+        <button className="atlas-btn" onClick={() => create("folder")}><FolderPlus /> {folder ? "Nova subpasta" : "Nova pasta"}</button>
         <button className="primary" onClick={() => create("place")}><Plus /> Novo local</button>
       </div>}
     </div>
@@ -129,7 +131,14 @@ function MapCatalog({ entries, gm, save }: Props) {
       <CatalogOrder value={sort} onChange={setSort} />
     </div>
     {folder && <section className="atlas-folder" style={color(folder)}>
-      <div><button className="atlas-back" onClick={() => browse()}>Mapa</button> / <Folder /> <strong>{folder.name}</strong>
+      <div><nav className="atlas-path" aria-label="Caminho da pasta">
+        <button className="atlas-back" onClick={() => browse()}>Mapa</button>
+        {tree.path(current).map(node => <span key={node.id}>
+          <span aria-hidden="true">›</span>
+          {node.id === current ? <strong aria-current="page"><Folder /> {node.name}</strong>
+            : <button className="atlas-back" onClick={() => browse(node.id)}>{node.name}</button>}
+        </span>)}
+      </nav>
         {folder.description && <p>{folder.description}</p>}</div>
       {controls(folder)}
     </section>}
@@ -140,13 +149,17 @@ function MapCatalog({ entries, gm, save }: Props) {
     </nav>}
     {visibleFolders.length + cards.length > 0 ? <div className="atlas-grid">
       {visibleFolders.map(f => {
-        const children = places.filter(p => p.folder === f.id);
-        const covers = f.images.length ? f.images : children.flatMap(p => p.images.slice(0, 1)).slice(0, 4);
+        const summary = tree.stats.get(f.id)!;
+        const covers = f.images.length ? f.images : summary.covers;
+        const subfolders = summary.folders === 1 ? "1 pasta" : summary.folders + " pastas";
         return <button key={f.id} className="atlas-card atlas-group" style={color(f)} onClick={() => browse(f.id)}>
           <span className="atlas-mosaic" data-count={covers.length}>
             {covers.length ? covers.map(image => <Picture key={image} image={image} />) : <Folder />}
           </span>
-          <span className="atlas-caption"><strong><Folder /> {f.name}</strong><small>{count(children.length)}</small></span>
+          <span className="atlas-caption"><strong><Folder /> {f.name}</strong>
+            <small>{summary.folders > 0 && subfolders + " · "}{count(summary.places)}</small>
+            {showAll && tree.parent(f) && <small title={tree.label(tree.parent(f))}>{tree.label(tree.parent(f))}</small>}
+          </span>
         </button>;
       })}
       {cards.map(place => <button key={place.id} className="atlas-card atlas-place" style={color(place)} onClick={() => setDetail(place.id)}>
@@ -154,27 +167,27 @@ function MapCatalog({ entries, gm, save }: Props) {
         {place.images.length > 1 && <span className="atlas-count"><Images />{place.images.length}</span>}
         <span className="atlas-caption"><span><MapPin /> Local</span><strong>{place.name}</strong>
           {place.category && <small>{place.category}</small>}
-          {showAll && !folder && folderNames.has(place.folder) && <small><Folder /> {folderNames.get(place.folder)}</small>}
+          {showAll && tree.parent(place) && <small title={tree.label(place.folder)}><Folder /> {tree.label(place.folder)}</small>}
         </span>
       </button>)}
     </div> : <section className="atlas-empty panel">
       <Compass />
       <h2>{showAll ? "Nenhum resultado" : folder ? "Esta pasta está vazia" : "Nenhum local cadastrado"}</h2>
       {showAll ? <button className="atlas-btn" onClick={() => browse(folder?.id)}>Limpar filtros</button>
-        : gm && <p>Use <b>Novo local</b> para adicionar o primeiro ponto de interesse.</p>}
+        : gm && <p>{folder ? "Crie uma subpasta ou adicione um local aqui." : "Crie uma pasta ou adicione o primeiro local."}</p>}
     </section>}
     {detail && !editor && !removing && <Modal title={detail.name} className="atlas-modal atlas-detail" onClose={() => setDetail("")}>
       <Gallery place={detail} />
       <section style={color(detail)}>
         <div className="atlas-meta"><MapPin /> {detail.category || "Local"}
-          {folderNames.has(detail.folder) && <button className="atlas-back" onClick={() => browse(detail.folder)}><Folder /> {folderNames.get(detail.folder)}</button>}
+          {tree.parent(detail) && <button className="atlas-back" onClick={() => browse(detail.folder)}><Folder /> {tree.label(detail.folder)}</button>}
         </div>
         {detail.description && <p>{detail.description}</p>}
         <dl>{detail.fields.map(([label, value], i) => <div key={i}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
         {controls(detail)}
       </section>
     </Modal>}
-    {gm && editor && <MapEditor initial={editor} folders={folders} categories={categories(places)} onClose={() => setEditor(undefined)}
+    {gm && editor && <MapEditor initial={editor} tree={tree} categories={categories(places)} onClose={() => setEditor(undefined)}
       onSave={async (entry, photos) => {
         await save(entry, photos);
         setEditor(undefined);
@@ -184,7 +197,7 @@ function MapCatalog({ entries, gm, save }: Props) {
     {gm && removing && <Modal title={removing.kind === "folder" ? "Excluir pasta" : "Excluir local"} className="atlas-modal"
       onClose={() => { if (!busy) setRemoving(undefined); }}>
       <p>Excluir <strong>{removing.name}</strong>?</p>
-      <p>{removing.kind === "folder" ? "Os locais serão mantidos na página principal do mapa." : "As imagens e as informações deste local serão removidas."}</p>
+      <p>{removing.kind === "folder" ? "Os locais e as subpastas diretamente dentro dela vão para a página principal do mapa. O conteúdo das subpastas será preservado." : "As imagens e as informações deste local serão removidas."}</p>
       {error && <p role="alert" className="form-error">{error}</p>}
       <div className="atlas-actions"><button className="atlas-btn" disabled={busy} onClick={() => setRemoving(undefined)}>Cancelar</button>
         <button className="danger" disabled={busy} onClick={remove}>Excluir</button></div>
