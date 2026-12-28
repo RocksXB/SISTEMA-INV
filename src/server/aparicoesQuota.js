@@ -38,6 +38,11 @@ export function reservePortraitBytes(bucket, bytes) {
   return changeUsage(bucket, bytes);
 }
 
+export function releaseUnusedBytes(bucket, bytes) {
+  if (!Number.isSafeInteger(bytes) || bytes <= 0) throw Error("Reserva inválida");
+  return changeUsage(bucket, -bytes);
+}
+
 export async function removeTrackedPortrait(bucket, key) {
   const object = await bucket.head(key);
   if (!object) return;

@@ -632,6 +632,16 @@ Os envios do editor reservam espaço no R2 antes da gravação. O contador
 `_cota_retratos` começa com os objetos já existentes no bucket e limita os
 uploads do site a 3 GB. O editor oferece compressão automática ou envio do original.
 
+### Mapa da campanha
+
+Em `/mapa`, GM e jogadores consultam os locais e pastas de `mapEntries`.
+Somente o GM edita. Cada local guarda a referência à pasta e até oito imagens.
+Sem uma pasta correspondente, ele aparece na raiz. As imagens usam a sessão
+privada e a cota compartilhada de 3 GB do bucket de Aparições. A função
+`/api/aparicoes/mapa/{id}` salva a revisão com uma condição de concorrência
+e libera as imagens substituídas após a gravação. Publique a regra
+`mapEntries` no Firestore junto com a atualização do site.
+
 ### Calendário da campanha
 
 O menu **Calendário** abre `/calendario`. A data compartilhada fica em

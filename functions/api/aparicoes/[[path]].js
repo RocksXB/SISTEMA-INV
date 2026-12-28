@@ -1,3 +1,5 @@
+import { updateMap } from "../../../src/server/map.js";
+import { mapId, mapImage } from "../../../src/utils/mapEntry.ts";
 import { isNpcAccent } from "../../../src/config/npcAccents.ts";
 import { parseCampaignDate } from "../../../src/features/calendar/campaignDates.ts";
 import { removeTrackedPortrait, reservePortraitBytes } from "../../../src/server/aparicoesQuota.js";
@@ -94,7 +96,7 @@ async function canReadMedia(request, bucket) {
 }
 
 async function servePortrait(request, bucket, key) {
-  if (!imageKey.test(key)) return json({error:"Retrato não encontrado."}, 404);
+  if (!imageKey.test(key) && !mapImage.test(key)) return json({error:"Imagem não encontrada."}, 404);
   if (!await canReadMedia(request, bucket)) return json({error:"Sessão expirada."}, 401);
   const etag = request.headers.get("If-None-Match");
   const object = await bucket.get(key, etag ? {onlyIf:new Headers({"If-None-Match":etag})} : undefined);
@@ -110,7 +112,7 @@ async function servePortrait(request, bucket, key) {
   return "body" in object ? new Response(object.body, {headers}) : new Response(null, {status:304,headers});
 }
 
-async function readEdit(request) {
+async function readForm(request, limit) {
   const contentType = request.headers.get("Content-Type") || "";
   if (!contentType.startsWith("multipart/form-data;") || !request.body) return null;
   const reader = request.body.getReader();
@@ -121,13 +123,22 @@ async function readEdit(request) {
       const {done,value} = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > maxImage + 96 * 1024) {
+      if (size > limit + 96 * 1024) {
         await reader.cancel();
         return null;
       }
       chunks.push(value);
     }
-    const form = await new Response(new Blob(chunks), {headers:{"Content-Type":contentType}}).formData();
+    return await new Response(new Blob(chunks), {headers:{"Content-Type":contentType}}).formData();
+  } catch {
+    return null;
+  }
+}
+
+async function readEdit(request) {
+  try {
+    const form = await readForm(request, maxImage);
+    if (!form) return null;
     const raw = form.get("ficha");
     if (typeof raw !== "string" || raw.length > 36000) return null;
     const edit = JSON.parse(raw);
@@ -250,6 +261,10 @@ export async function onRequest({request,env,params}) {
   if (!bucket) return json({error:"O armazenamento de Aparições ainda não está conectado."},503);
   try {
     if (request.method === "GET" && section === "retratos" && arg) return await servePortrait(request,bucket,arg);
+    if (section === "mapa" && mapId.test(arg || "") && ["PUT","DELETE"].includes(request.method)) {
+      if (await getRole(request) !== "admin") return json({error:"A edição é exclusiva do GM."},403);
+      return await updateMap(request,bucket,arg,{firestore,json,readForm,sniffImage,maxImage});
+    }
     if (!((request.method === "GET" && ["catalogo","sessao"].includes(section) && !arg) ||
       (["PUT","POST"].includes(request.method) && section === "fichas" && /^\d{19}$/.test(arg || "")))) {
       return json({error:"Rota não encontrada."},404);
