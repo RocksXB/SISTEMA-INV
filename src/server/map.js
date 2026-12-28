@@ -1,4 +1,4 @@
-import { mapImage, maxBatch, validEntry } from "../utils/mapEntry.ts";
+import { mapId, mapImage, maxBatch, validEntry } from "../utils/mapEntry.ts";
 import { releaseUnusedBytes, removeTrackedPortrait, reservePortraitBytes } from "./aparicoesQuota.js";
 
 export async function updateMap(request, bucket, id, { firestore, json, readForm, sniffImage, maxImage }) {
@@ -32,7 +32,9 @@ export async function updateMap(request, bucket, id, { firestore, json, readForm
     return json({ removed: true });
   }
   if (previous && entry.kind !== previous.kind) return invalid();
-  if (entry.folder) {
+  const moving = previous && entry.kind === "folder" && entry.folder && previous.folder !== entry.folder;
+  if (entry.folder === id) return invalid();
+  if (entry.folder && !moving) {
     const parent = await send(firestore + "/mapEntries/" + entry.folder);
     if (!parent.ok || JSON.parse((await parent.json()).fields.payload.stringValue).kind !== "folder") {
       return json({ error: "Selecione uma pasta disponível." }, 400);
@@ -79,12 +81,48 @@ export async function updateMap(request, bucket, id, { firestore, json, readForm
     return unavailable();
   }
   // A timeout may happen after commit. Only discard files on a definite rejection.
-  const result = await send(url + "?" + condition, {
-    method: "PATCH",
-    body: JSON.stringify({ fields: {
-      revision: { integerValue: String(revision + 1) }, payload: { stringValue: payload },
-    } }),
-  });
+  const document = { fields: {
+    revision: { integerValue: String(revision + 1) }, payload: { stringValue: payload },
+  } };
+  let result;
+  if (moving) {
+    // Read the destination chain and commit atomically so two moves cannot form a cycle.
+    const post = (action, body) => send(firestore + ":" + action, { method: "POST", body: JSON.stringify(body) });
+    let transaction;
+    let committing = false;
+    try {
+      const start = await post("beginTransaction", { options: { readWrite: {} } });
+      if (!start.ok) return unavailable();
+      transaction = (await start.json()).transaction;
+      if (!transaction) return unavailable();
+      const seen = new Set([id]);
+      let target = entry.folder;
+      while (target) {
+        if (!mapId.test(target) || seen.has(target)) {
+          return json({ error: "Uma pasta não pode ficar dentro de si mesma ou de uma de suas subpastas." }, 400);
+        }
+        seen.add(target);
+        const parent = await send(firestore + "/mapEntries/" + target + "?transaction=" + encodeURIComponent(transaction));
+        if (parent.status === 404 && target !== entry.folder) break; // Orphan displayed at root.
+        if (parent.status === 404) return json({ error: "Selecione uma pasta disponível." }, 400);
+        if (!parent.ok) return unavailable();
+        const data = JSON.parse((await parent.json()).fields.payload.stringValue);
+        if (data.kind !== "folder") return invalid();
+        target = data.folder;
+      }
+      committing = true;
+      result = await post("commit", { transaction, writes: [{
+        update: { ...document, name: saved.name }, currentDocument: { updateTime: saved.updateTime },
+      }] });
+    } finally {
+      if (!committing) {
+        if (transaction) await post("rollback", { transaction }).catch(() => {});
+        await cleanup(written);
+      }
+    }
+  } else {
+    result = await send(url + "?" + condition, { method: "PATCH", body: JSON.stringify(document) });
+  }
   if (!result.ok) {
     if (result.status < 500) await cleanup(written);
     return [400,409].includes(result.status) ? conflict() : unavailable();

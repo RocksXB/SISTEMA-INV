@@ -20,6 +20,13 @@
 .atlas .catalog-order select { min-height:44px; font-size:14px; }
 .atlas-folder { margin:0 0 16px; color:var(--ink); overflow-wrap:anywhere; }
 .atlas-folder>div:first-child { min-width:0; }
+.atlas-path,.atlas-path>span { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+.atlas-path>span { min-width:0; flex-wrap:nowrap; }
+.atlas-path>span>span { color:var(--muted); font-size:20px; }
+.atlas-path strong,.atlas-path button,.atlas-meta button { min-width:0; text-align:left; overflow-wrap:anywhere; }
+.atlas-path .atlas-back { min-height:36px; font-size:15px; text-decoration:none; }
+.atlas-path .atlas-back:hover { text-decoration:underline; }
+.atlas-inputs select { max-width:100%; text-overflow:ellipsis; }
 .atlas-folder p,.atlas-detail p,.atlas-detail dd { white-space:pre-wrap; line-height:1.65; color:#c4d9e6; }
 .atlas-folder p { margin:2px 0; font-size:14px; }
 .atlas-back { padding:0; color:var(--text); background:none; border:0; text-decoration:underline; text-underline-offset:4px; }

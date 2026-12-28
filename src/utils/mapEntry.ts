@@ -23,7 +23,7 @@ export function validEntry(entry: MapEntry) {
     typeof entry.name === "string" && !!entry.name.trim() && entry.name.length <= 120 &&
     typeof entry.category === "string" && entry.category.length <= 60 &&
     typeof entry.description === "string" && entry.description.length <= 16000 &&
-    typeof entry.folder === "string" && (!entry.folder || (entry.kind === "place" && mapId.test(entry.folder))) &&
+    typeof entry.folder === "string" && (!entry.folder || mapId.test(entry.folder)) &&
     isNpcAccent(entry.accent) && Number.isSafeInteger(entry.revision) && entry.revision >= 0 &&
     Array.isArray(entry.fields) && entry.fields.length <= 20 &&
     entry.fields.every(pair => Array.isArray(pair) && pair.length === 2 &&
