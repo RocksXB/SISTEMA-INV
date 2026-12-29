@@ -26,7 +26,7 @@ export default function FamilyPage() {
   const [catalog, setCatalog] = useState<Npc[]>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [modal, setModal] = useState<"settings"|"add"|"member"|"ties">();
+  const [modal, setModal] = useState<"settings"|"add"|"member"|"ties"|"quick">();
   const [term, setTerm] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -149,10 +149,11 @@ export default function FamilyPage() {
     </div>
     {busy && <p role="status">Aguarde…</p>}
     {!modal && notice}
-    <Board tree={tree} cards={cards} edit={gm && !busy} reset={reset} move={next => setTree({ ...tree, members: members.map(m => m.id === next.id ? next : m) })}
+    <Board tree={tree} cards={cards} edit={gm && !busy && !modal} reset={reset} move={next => setTree({ ...tree, members: members.map(m => m.id === next.id ? next : m) })}
+      link={(a,b) => { setFrom(a); setTo(b); setError(""); setModal("quick"); }}
       select={id => { if (!busy) { setFrom(id); setModal("member"); } }}/>
     <div className="kin-legend">{Object.values(kinds).map(([label,color,dash]) => <span key={label}><i style={{ borderColor: color, borderStyle: dash ? "dashed" : "solid" }}/>{label}</span>)}</div>
-    <p>Arraste o fundo para navegar. Clique num retrato para ver os vínculos e a ficha. {gm && "Arraste os retratos para reposicionar e salve ao terminar."}</p>
+    <p>Arraste o fundo para navegar. Clique num retrato para ver os vínculos e a ficha. {gm && "Arraste o + até outro retrato para vincular ou toque no + e depois no destino. Mova os retratos e salve ao terminar."}</p>
     {modal && <Modal title={title} onClose={() => { if (!busy) { if (!tree.revision && modal === "settings" && !tree.name.trim() && !members.length) back(); else close(); } }}>
       <div className="kin-dialog">
         {modal === "settings" && gm && <>
@@ -170,6 +171,15 @@ export default function FamilyPage() {
             setTree({ ...tree, members: [...members,{ id:n.id, x, y:0 }] }); setReset(reset+1);
           }}><Plus/>{n.name}</button>)}{!choices?.length && "Nenhum outro personagem encontrado."}</div>
           <button className="primary" onClick={close}>Concluir · {members.length}</button>
+        </>}
+        {modal === "quick" && gm && <>
+          <div className="kin-row"><span>{name(from)} → {name(to)}</span>
+            <button onClick={() => { setFrom(to); setTo(from); setError(""); }}>⇄ Inverter</button>
+          </div>
+          {Object.entries(kinds).map(([type,[label,color]]) => <button key={type} onClick={() => {
+            try { setTree(connect(tree,{ from, to, type: type as Kind })); close(); }
+            catch (e) { if (e instanceof Error) setError(e.message); }
+          }}><i style={{ borderTop: "3px solid "+color, width: 24 }}/>{label}</button>)}
         </>}
         {modal === "ties" && gm && <>
           <label>De<select value={from} onChange={e => setFrom(e.target.value)}>{options}</select></label>
