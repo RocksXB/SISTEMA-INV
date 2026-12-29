@@ -280,7 +280,14 @@ export async function onRequest({request,env,params}) {
     }
     const object = await bucket.get(bucketKey);
     if (!object) return json({error:"O catálogo ainda não foi importado."},503);
-    return new Response(object.body, {headers:{
+    const ids = new URL(request.url).searchParams.get("ids");
+    let body = object.body;
+    if (ids) {
+      const selected = new Set(ids.split(","));
+      const catalog = await object.json();
+      body = JSON.stringify({ topics: [], records: catalog.records.filter(card => selected.has(card.id)) });
+    }
+    return new Response(body, {headers:{
       "Content-Type":"application/json; charset=utf-8",
       "Cache-Control":"private, no-store",
       "X-Content-Type-Options":"nosniff",

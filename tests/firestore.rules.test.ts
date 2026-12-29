@@ -101,6 +101,23 @@ beforeEach(async () => {
 });
 
 describe("mapa da campanha", () => {
+  it("reserva a edição da árvore ao GM e exige a próxima revisão", async () => {
+    const gm = environment.authenticatedContext("admin").firestore();
+    const player = environment.authenticatedContext("alice").firestore();
+    const path = "familyTrees/42d4d247-8b33-45f9-ab1e-d4977df94210";
+    const data = { name: "Sol", accent: "cyan", revision: 1, payload: '{"members":[],"links":[]}' };
+    await assertFails(setDoc(doc(player, path), data));
+    await assertSucceeds(setDoc(doc(gm, path), data));
+    await assertFails(getDoc(doc(environment.unauthenticatedContext().firestore(), path)));
+    await assertSucceeds(getDocs(collection(player, "familyTrees")));
+    await assertSucceeds(getDoc(doc(player, path)));
+    await assertFails(updateDoc(doc(player, path), { revision: 2 }));
+    await assertFails(deleteDoc(doc(player, path)));
+    await assertFails(updateDoc(doc(gm, path), { revision: 1 }));
+    await assertSucceeds(updateDoc(doc(gm, path), { revision: 2 }));
+    await assertSucceeds(deleteDoc(doc(gm, path)));
+  });
+
   it("permite consultar o mapa, mas só o GM altera locais e pastas", async () => {
     const gm = environment.authenticatedContext("admin").firestore();
     const player = environment.authenticatedContext("alice").firestore();

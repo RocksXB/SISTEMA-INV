@@ -181,6 +181,20 @@ service cloud.firestore {
         && request.resource.data.get('createdAt', null) == resource.data.get('createdAt', null);
       allow delete: if admin();
     }
+    match /familyTrees/{familyId} {
+      function validFamily() {
+        let data = request.resource.data;
+        return familyId.matches('^[a-f0-9-]{36}$')
+          && data.keys().hasOnly(['name', 'accent', 'revision', 'payload'])
+          && data.name is string && data.name.size() > 0 && data.name.size() <= 60
+          && data.accent is string && data.accent.size() <= 20
+          && data.revision is int && data.payload is string && data.payload.size() <= 200000;
+      }
+      allow read: if signedIn() && profile().data.role in ['admin', 'player'];
+      allow create: if admin() && validFamily() && request.resource.data.revision == 1;
+      allow update: if admin() && validFamily() && request.resource.data.revision == resource.data.revision + 1;
+      allow delete: if admin();
+    }
     match /mapEntries/{entryId} {
       function validEntry() {
         return entryId.matches('^[a-f0-9-]{36}$')
