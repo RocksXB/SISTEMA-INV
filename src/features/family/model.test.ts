@@ -18,6 +18,23 @@ describe("árvore genealógica", () => {
     expect(family.links).toHaveLength(3);
     expect(() => connect(family,{from:"c",to:"b",type:"marriage"})).toThrow();
   });
+  it("substitui apenas a relação escolhida e valida a inversão", () => {
+    const blood = connect(base,{from:"a",to:"b",type:"sibling"});
+    const pair = connect(blood,{from:"a",to:"b",type:"marriage"});
+    const changed = connect(pair,{from:"b",to:"a",type:"divorce"},pair.links[1]);
+    expect(changed.links).toEqual([blood.links[0],{from:"b",to:"a",type:"divorce"}]);
+    expect(pair.links[1].type).toBe("marriage");
+    const next = connect(changed,{from:"a",to:"b",type:"grand"},changed.links[0]);
+    expect(generations(next.members,next.links)[1].y).toBe(448);
+    expect(() => connect(next,{from:"b",to:"a",type:"parent"},next.links[1])).toThrow();
+  });
+  it("preserva vínculos livres e recusa nomes vazios ou repetidos", () => {
+    const custom = {from:"a",to:"b",type:"custom" as const,label:" Família de juramento "};
+    const family = connect(base,custom);
+    expect(JSON.parse(encode(family).payload).links[0].label).toBe("Família de juramento");
+    expect(() => connect(family,{...custom,from:"b",to:"a"})).toThrow();
+    expect(() => connect(base,{...custom,label:" "})).toThrow();
+  });
   it("mantém o conteúdo estável ao mudar a revisão", () => {
     expect(encode(base)).toEqual(encode({...base,name:"Sol",revision:2}));
     expect(JSON.parse(encode(base).payload)).toEqual({members:base.members,links:[]});

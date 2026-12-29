@@ -43,6 +43,15 @@
 .kin-cancel { top:10px; left:50%; transform:translateX(-50%); padding:9px 12px; border-radius:18px; width:max-content; max-width:95%; font-size:12px }
 .kin-tools span { width:42px; text-align:center }
 .kin-tools button { padding:8px }
+.kin-edge [data-tie] { cursor:pointer; pointer-events:stroke }
+.kin-edge:hover path:first-child { stroke-width:4; filter:drop-shadow(0 0 4px #aff) }
+.kin-kinds { max-height:38dvh; overflow:auto; padding-right:6px; overscroll-behavior:contain }
+.kin-kinds section { display:grid; gap:5px; padding:4px 0 12px }
+.kin-kinds h3 { font-size:12px; color:var(--cyan); margin:4px 0; letter-spacing:.06em }
+.kin-kinds button { text-align:left }
+.kin-kinds button i { flex:none }
+.kin-dialog button.kin-delete { border-color:#843746; color:#ff99aa }
+.kin-dialog span,.kin-legend span { overflow-wrap:anywhere }
 .kin-legend { margin:16px 0; gap:10px 20px; font-size:12px }
 .kin-legend i { display:inline-block; width:22px; border-width:2px 0 0; margin:0 7px 3px 0 }
 .kin-dialog,.kin-dialog label,.kin-choices { display:grid; gap:12px; min-width:0; grid-template-columns:minmax(0,1fr) }
