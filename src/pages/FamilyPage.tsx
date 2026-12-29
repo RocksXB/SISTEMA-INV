@@ -37,10 +37,10 @@ export default function FamilyPage() {
   useEffect(() => {
     if (!user) return;
     const ctl = new AbortController();
-    listFamilies(user, ctl.signal).then(rows => { if (!ctl.signal.aborted) setList(rows); })
+    listFamilies(user, gm, ctl.signal).then(rows => { if (!ctl.signal.aborted) setList(rows); })
       .catch(() => { if (!ctl.signal.aborted) setError("Não foi possível carregar as famílias."); });
     return () => ctl.abort();
-  }, [user, retry]);
+  }, [user, gm, retry]);
   useEffect(() => {
     if (!user || !hasImages) return;
     const timer = setInterval(() => void refreshPortraitSession(user).catch(() => {}), 1200000);

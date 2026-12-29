@@ -1,14 +1,41 @@
 import type { User } from "firebase/auth";
-import { doc, getDocFromServer, runTransaction } from "firebase/firestore";
+import { deleteField, doc, FieldPath, getDocFromServer, runTransaction } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { isNpcAccent } from "../config/npcAccents";
 import { encode, kinds, type Family, type Summary } from "../features/family/model";
 
 type Listing = { name: string; fields: Record<string, { stringValue: string }> };
 
-// The web SDK has no field projection. Keep the directory and graph in one
-// document while transferring only the two directory fields on first load.
-export async function listFamilies(user: User, signal: AbortSignal) {
+const directory = () => doc(db, "familyDirectory", "all");
+
+function summaries(entries: Record<string, Omit<Summary, "id">>): Summary[] {
+  return Object.entries(entries).map(([id, { name, accent }]) => {
+    if (!/^[a-f0-9-]{36}$/.test(id) || typeof name !== "string" || !isNpcAccent(accent)) {
+      throw new Error("Lista de famílias inválida.");
+    }
+    return { id, name, accent };
+  });
+}
+
+export async function listFamilies(user: User, gm: boolean, signal: AbortSignal) {
+  const ref = directory();
+  const snapshot = await getDocFromServer(ref);
+  if (snapshot.exists()) return summaries(snapshot.data().entries);
+  signal.throwIfAborted();
+  // Only the first GM visit migrates the old directory. Players never write.
+  if (!gm) return legacyFamilies(user, signal);
+  return runTransaction(db, async tx => {
+    const current = await tx.get(ref);
+    if (current.exists()) return summaries(current.data().entries);
+    const rows = await legacyFamilies(user, signal);
+    const entries = Object.fromEntries(rows.map(({ id, name, accent }) => [id, { name, accent }]));
+    signal.throwIfAborted();
+    tx.set(ref, { entries });
+    return rows;
+  });
+}
+
+async function legacyFamilies(user: User, signal: AbortSignal) {
   const url = new URL("https://firestore.googleapis.com/v1/projects/" + db.app.options.projectId + "/databases/(default)/documents/familyTrees");
   url.searchParams.set("pageSize", "300");
   for (const key of ["name", "accent"]) url.searchParams.append("mask.fieldPaths", key);
@@ -46,7 +73,16 @@ export async function saveFamily(tree: Family, remove = false) {
   await runTransaction(db, async tx => {
     const current = await tx.get(ref);
     if ((current.data()?.revision ?? 0) !== tree.revision) throw new Error("A família mudou em outra sessão. Reabra a árvore antes de editar.");
-    if (remove) tx.delete(ref);
-    else tx.set(ref, { ...data, revision: tree.revision + 1 });
+    const previous = current.data();
+    const key = new FieldPath("entries", tree.id);
+    if (remove) {
+      tx.delete(ref);
+      tx.update(directory(), key, deleteField());
+    } else {
+      tx.set(ref, { ...data, revision: tree.revision + 1 });
+      if (previous?.name !== data.name || previous?.accent !== data.accent) {
+        tx.update(directory(), key, { name: data.name, accent: data.accent });
+      }
+    }
   });
 }
