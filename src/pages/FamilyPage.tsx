@@ -5,7 +5,7 @@ import { useAuth } from "../features/auth/AuthContext";
 import { npcAccents, type NpcAccent } from "../config/npcAccents";
 import { loadNpcs, normalizeNpcText, refreshPortraitSession, type Npc } from "../services/aparicoesService";
 import { listFamilies, readFamily, saveFamily } from "../services/familyService";
-import { connect, encode, generations, kinds, type Family, type Kind, type Summary } from "../features/family/model";
+import { connect, encode, generations, groups, kindKeys, kinds, tieLabel, type Family, type Kind, type Summary, type Tie } from "../features/family/model";
 import Board from "../features/family/Board";
 import "./family.css";
 
@@ -26,7 +26,10 @@ export default function FamilyPage() {
   const [catalog, setCatalog] = useState<Npc[]>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [modal, setModal] = useState<"settings"|"add"|"member"|"ties"|"quick">();
+  const [modal, setModal] = useState<"settings"|"add"|"member"|"ties"|"quick"|"edge"|"overlap">();
+  const [hits, setHits] = useState<Tie[]>([]);
+  const [custom, setCustom] = useState("");
+  const [filter, setFilter] = useState("");
   const [term, setTerm] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -58,7 +61,15 @@ export default function FamilyPage() {
     return () => { window.removeEventListener("beforeunload", warn); document.removeEventListener("click", leave, true); };
   }, [dirty]);
 
-  function close() { setModal(undefined); setError(""); }
+  function close() { setModal(undefined); setError(""); setHits([]); setCustom(""); setFilter(""); }
+  function inspect(ties: Tie[]) {
+    setError("");
+    setHits(ties);
+    if (ties.length > 1) { setModal("overlap"); return; }
+    const tie = ties[0];
+    setFrom(tie.from); setTo(tie.to); setKind(tie.type); setCustom(tie.label || "");
+    setModal("edge");
+  }
   function back() {
     close(); setTree(undefined); setCards(new Map()); setCatalog(undefined);
   }
@@ -131,7 +142,26 @@ export default function FamilyPage() {
   const name = (id: string) => cards.get(id)?.name || "Indisponível";
   const options = members.map(m => <option key={m.id} value={m.id}>{name(m.id)}</option>);
   const choices = catalog?.filter(n => !members.some(m => m.id === n.id) && matches(n.name,term));
-  const title = modal === "member" ? name(from) : modal === "settings" ? tree.revision ? "Editar família" : "Nova família" : modal === "add" ? "Adicionar personagens" : "Vínculos";
+  const title = modal === "edge" ? gm ? "Editar vínculo" : "Vínculo" : modal === "overlap" ? "Escolha o vínculo" : modal === "member" ? name(from) : modal === "settings" ? tree.revision ? "Editar família" : "Nova família" : modal === "add" ? "Adicionar personagens" : "Vínculos";
+  const describe = (l: Tie) => <>{name(l.from)} · <b style={{color:kinds[l.type][1]}}>{tieLabel(l)}</b> · {name(l.to)}</>;
+  const labelField = <label>Nome do vínculo<input maxLength={60} placeholder="Ex. Irmãos de juramento" value={custom} onChange={e => setCustom(e.target.value)}/></label>;
+  const kindField = <>
+    <label>Vínculo<select value={kind} onChange={e => { setKind(e.target.value as Kind); setError(""); }}>
+      {groups.map(group => <optgroup key={group} label={group}>
+        {kindKeys.filter(k => kinds[k][3] === group).map(k => <option value={k} key={k}>{kinds[k][0]}</option>)}
+      </optgroup>)}
+    </select></label>
+    {kind === "custom" && labelField}
+  </>;
+  function applyTie(type: Kind) {
+    if (!gm || !tree) return;
+    try {
+      setTree(connect(tree, { from, to, type, label: custom }, modal === "edge" ? hits[0] : undefined));
+      if (modal === "ties") { setError(""); setCustom(""); }
+      else close();
+    } catch (e) { if (e instanceof Error) setError(e.message); }
+  }
+  const legend = new Map(links.map(l => [tieLabel(l), kinds[l.type]]));
   return <main className="page kin" style={tint(tree.accent)}>
     <div className="kin-row">
       <button disabled={busy} onClick={() => { if (!dirty || confirm("Descartar alterações desta família?")) back(); }}><ArrowLeft/> Famílias</button>
@@ -150,9 +180,10 @@ export default function FamilyPage() {
     {busy && <p role="status">Aguarde…</p>}
     {!modal && notice}
     <Board tree={tree} cards={cards} edit={gm && !busy && !modal} reset={reset} move={next => setTree({ ...tree, members: members.map(m => m.id === next.id ? next : m) })}
-      link={(a,b) => { setFrom(a); setTo(b); setError(""); setModal("quick"); }}
+      inspect={inspect} link={(a,b) => { setFrom(a); setTo(b); setError(""); setModal("quick"); }}
       select={id => { if (!busy) { setFrom(id); setModal("member"); } }}/>
-    <div className="kin-legend">{Object.values(kinds).map(([label,color,dash]) => <span key={label}><i style={{ borderColor: color, borderStyle: dash ? "dashed" : "solid" }}/>{label}</span>)}</div>
+    <div className="kin-legend">{Array.from(legend, ([label,[,color,dash]]) => <span key={label}><i style={{ borderColor: color, borderStyle: dash ? "dashed" : "solid" }}/>{label}</span>)}</div>
+    {!!links.length && <p>{gm ? "Clique em uma linha para editar ou excluir o vínculo." : "Clique em uma linha para consultar o vínculo."}</p>}
     <p>Arraste o fundo para navegar. Clique num retrato para ver os vínculos e a ficha. {gm && "Arraste o + até outro retrato para vincular ou toque no + e depois no destino. Mova os retratos e salve ao terminar."}</p>
     {modal && <Modal title={title} onClose={() => { if (!busy) { if (!tree.revision && modal === "settings" && !tree.name.trim() && !members.length) back(); else close(); } }}>
       <div className="kin-dialog">
@@ -172,30 +203,46 @@ export default function FamilyPage() {
           }}><Plus/>{n.name}</button>)}{!choices?.length && "Nenhum outro personagem encontrado."}</div>
           <button className="primary" onClick={close}>Concluir · {members.length}</button>
         </>}
-        {modal === "quick" && gm && <>
+        {modal === "overlap" && hits.map((l,i) => <button key={i} onClick={() => inspect([l])}><span>{describe(l)}</span></button>)}
+        {modal === "edge" && !gm && <span>{describe(hits[0])}</span>}
+        {(modal === "quick" || modal === "edge") && gm && <>
           <div className="kin-row"><span>{name(from)} → {name(to)}</span>
             <button onClick={() => { setFrom(to); setTo(from); setError(""); }}>⇄ Inverter</button>
           </div>
-          {Object.entries(kinds).map(([type,[label,color]]) => <button key={type} onClick={() => {
-            try { setTree(connect(tree,{ from, to, type: type as Kind })); close(); }
-            catch (e) { if (e instanceof Error) setError(e.message); }
-          }}><i style={{ borderTop: "3px solid "+color, width: 24 }}/>{label}</button>)}
+        </>}
+        {modal === "edge" && gm && <>
+          {kindField}
+          <button className="primary" onClick={() => applyTie(kind)}>Aplicar alteração</button>
+          <button className="kin-delete" onClick={() => {
+            if (!confirm("Excluir o vínculo “"+tieLabel(hits[0])+"” entre "+name(hits[0].from)+" e "+name(hits[0].to)+"?")) return;
+            setTree({ ...tree, links: links.filter(l => l !== hits[0]) }); close();
+          }}>Excluir vínculo</button>
+        </>}
+        {modal === "quick" && gm && <>
+          <input type="search" aria-label="Buscar vínculo" placeholder="Buscar vínculo ou categoria" value={filter} onChange={e => setFilter(e.target.value)}/>
+          <div className="kin-kinds">
+            {groups.map(group => {
+              const keys = kindKeys.filter(k => kinds[k][3] === group && k !== "custom" && matches(group+" "+kinds[k][0],filter));
+              return keys.length > 0 && <section key={group}><h3>{group}</h3>
+                {keys.map(k => <button key={k} onClick={() => applyTie(k)}>
+                  <i style={{ borderTop: "3px solid "+kinds[k][1], width: 20 }}/>{kinds[k][0]}</button>)}
+              </section>;
+            })}
+            <section>{labelField}<button disabled={!custom.trim()} onClick={() => applyTie("custom")}>Criar vínculo personalizado</button></section>
+          </div>
         </>}
         {modal === "ties" && gm && <>
           <label>De<select value={from} onChange={e => setFrom(e.target.value)}>{options}</select></label>
-          <label>Vínculo<select value={kind} onChange={e => setKind(e.target.value as Kind)}>{Object.entries(kinds).map(([k,[label]]) => <option value={k} key={k}>{label}</option>)}</select></label>
+          {kindField}
           <label>Para<select value={to} onChange={e => setTo(e.target.value)}>{options}</select></label>
-          <button className="primary" disabled={from===to} onClick={() => {
-            try { setTree(connect(tree,{ from, to, type: kind })); setError(""); }
-            catch (e) { if (e instanceof Error) setError(e.message); }
-          }}>Adicionar vínculo</button>
+          <button className="primary" disabled={from===to} onClick={() => applyTie(kind)}>Adicionar vínculo</button>
         </>}
         {notice}
         {(modal === "member" || modal === "ties") && <>
           {modal === "member" && cards.has(from) && <a href={"/aparicoes?personagem="+from} target="_blank" rel="noopener noreferrer">Abrir ficha ↗</a>}
-          {links.filter(l => modal === "ties" || l.from === from || l.to === from).map(l => <div className="kin-row" key={[l.from,l.type,l.to].join("-")}>
-            <span>{name(l.from)} · <b style={{color:kinds[l.type][1]}}>{kinds[l.type][0]}</b> · {name(l.to)}</span>
-            {gm && <button onClick={() => setTree({ ...tree, links: links.filter(other => other !== l) })}>Desvincular</button>}
+          {links.filter(l => modal === "ties" || l.from === from || l.to === from).map((l,i) => <div className="kin-row" key={i}>
+            <span>{describe(l)}</span>
+            {gm && <button onClick={() => inspect([l])}>Editar vínculo</button>}
           </div>)}
           {modal === "member" && gm && <button onClick={() => {
             if (!confirm("Remover o integrante e seus vínculos desta família? A ficha será mantida.")) return;

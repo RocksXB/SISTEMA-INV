@@ -62,7 +62,8 @@ export async function readFamily(id: string): Promise<Family> {
   const ids = new Set(members.map(m => m.id));
   if (ids.size !== members.length || !isNpcAccent(data.accent) ||
       members.some(m => !/^[0-9]{19}$/.test(m.id) || !Number.isFinite(m.x) || !Number.isFinite(m.y)) ||
-      links.some(l => !ids.has(l.from) || !ids.has(l.to) || !Object.hasOwn(kinds,l.type))) throw new Error("Árvore inválida.");
+      links.some(l => !ids.has(l.from) || !ids.has(l.to) || !Object.hasOwn(kinds,l.type) ||
+        (l.type === "custom" && (typeof l.label !== "string" || !l.label.trim() || l.label.length > 60)))) throw new Error("Árvore inválida.");
   return { id, name: data.name, accent: data.accent, revision: data.revision, members, links };
 }
 

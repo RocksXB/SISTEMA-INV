@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Maximize, Minus, Plus, UserRound } from "lucide-react";
 import { portraitSrc, type Npc } from "../../services/aparicoesService";
 import { npcCardStatus } from "../aparicoes/npcStatus";
-import { kinds, vertical, type Family, type Member } from "./model";
+import { kinds, vertical, tieLabel, type Family, type Member, type Tie } from "./model";
 
 type View = { x: number; y: number; scale: number };
 type Drag = { pointer: number; x: number; y: number; start: View; member?: Member; moved: boolean; port: boolean };
@@ -16,7 +16,8 @@ function fit(members: Member[], el: HTMLElement): View {
   return { x: (w-(left+right)*scale)/2, y: (h-(top+bottom)*scale)/2, scale };
 }
 
-export default function Board({ tree, cards, edit, move, select, reset, link }: {
+export default function Board({ tree, cards, edit, move, select, reset, link, inspect }: {
+  inspect: (ties: Tie[]) => void;
   link: (from: string, to: string) => void;
   tree: Family; cards: Map<string, Npc>; edit: boolean; move: (m: Member) => void; select: (id: string) => void; reset: number;
 }) {
@@ -94,14 +95,23 @@ export default function Board({ tree, cards, edit, move, select, reset, link }: 
           const id = targetAt(e.clientX,e.clientY);
           if (id && id !== d.member.id && positions.has(id)) link(d.member.id, id);
           cancel();
-        } else if (!d.moved) cancel();
+        } else if (!d.moved) {
+          if (!source) {
+            const hits = document.elementsFromPoint(e.clientX, e.clientY)
+              .filter(el => el.hasAttribute("data-tie") && e.currentTarget.contains(el))
+              .map(el => tree.links[Number(el.getAttribute("data-tie"))]);
+            if (hits.length) inspect(hits);
+          }
+          cancel();
+        }
       }}
       onPointerCancel={cancel}
       onLostPointerCapture={e => { if (drag.current?.pointer === e.pointerId) cancel(); }}>
       {!tree.members.length && <p>{edit ? "Adicione personagens para montar a árvore." : "Esta família ainda não tem integrantes."}</p>}
       <div className="kin-plane" style={{ transform: "translate("+view.x+"px,"+view.y+"px) scale("+view.scale+")" }}>
         <svg width="1" height="1" aria-hidden="true">
-          {tree.links.map(({ from, to, type }) => {
+          {tree.links.map((tie, i) => {
+            const { from, to, type } = tie;
             const a = positions.get(from)!, b = positions.get(to)!;
             const [,color,dash] = kinds[type];
             const y = (a.y+b.y)/2, x = (a.x+b.x)/2;
@@ -109,7 +119,12 @@ export default function Board({ tree, cards, edit, move, select, reset, link }: 
               ? "M"+a.x+" "+a.y+" V"+(Math.min(a.y,b.y)-96)+" H"+b.x+" V"+b.y
               : "M"+a.x+" "+a.y+" V"+y+" H"+b.x+" V"+b.y
               : "M"+a.x+" "+a.y+" H"+x+" V"+b.y+" H"+b.x;
-            return <path key={[from,to,type].join("-")} d={path} stroke={color} strokeWidth="2" fill="none" strokeDasharray={dash}/>;
+            return <g key={i} className="kin-edge" fill="none">
+              <path d={path} stroke={color} strokeWidth="2" strokeDasharray={dash}/>
+              <path data-tie={i} d={path} stroke="transparent" strokeWidth="18" vectorEffect="non-scaling-stroke" pointerEvents="stroke">
+                <title>{cards.get(from)?.name} · {tieLabel(tie)} · {cards.get(to)?.name}</title>
+              </path>
+            </g>;
           })}
         </svg>
         {tree.members.map(m => {
