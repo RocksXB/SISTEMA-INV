@@ -181,7 +181,17 @@ service cloud.firestore {
         && request.resource.data.get('createdAt', null) == resource.data.get('createdAt', null);
       allow delete: if admin();
     }
+    match /familyDirectory/all {
+      allow get: if signedIn() && profile().data.role in ['admin', 'player'];
+      allow create, update: if admin()
+        && request.resource.data.keys().hasOnly(['entries'])
+        && request.resource.data.entries is map;
+    }
     match /familyTrees/{familyId} {
+      function indexed() {
+        let entry = getAfter(/databases/$(database)/documents/familyDirectory/all).data.entries[familyId];
+        return entry.name == request.resource.data.name && entry.accent == request.resource.data.accent;
+      }
       function validFamily() {
         let data = request.resource.data;
         return familyId.matches('^[a-f0-9-]{36}$')
@@ -191,9 +201,10 @@ service cloud.firestore {
           && data.revision is int && data.payload is string && data.payload.size() <= 200000;
       }
       allow read: if signedIn() && profile().data.role in ['admin', 'player'];
-      allow create: if admin() && validFamily() && request.resource.data.revision == 1;
-      allow update: if admin() && validFamily() && request.resource.data.revision == resource.data.revision + 1;
-      allow delete: if admin();
+      allow create: if admin() && validFamily() && request.resource.data.revision == 1 && indexed();
+      allow update: if admin() && validFamily() && request.resource.data.revision == resource.data.revision + 1
+        && ((request.resource.data.name == resource.data.name && request.resource.data.accent == resource.data.accent) || indexed());
+      allow delete: if admin() && !(familyId in getAfter(/databases/$(database)/documents/familyDirectory/all).data.entries);
     }
     match /mapEntries/{entryId} {
       function validEntry() {

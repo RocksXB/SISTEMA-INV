@@ -107,7 +107,20 @@ describe("mapa da campanha", () => {
     const path = "familyTrees/42d4d247-8b33-45f9-ab1e-d4977df94210";
     const data = { name: "Sol", accent: "cyan", revision: 1, payload: '{"members":[],"links":[]}' };
     await assertFails(setDoc(doc(player, path), data));
-    await assertSucceeds(setDoc(doc(gm, path), data));
+    const index = "familyDirectory/all";
+    const id = path.split("/")[1];
+    const entries = { [id]: { name: data.name, accent: data.accent } };
+    await assertFails(setDoc(doc(player, index), { entries }));
+    await assertFails(setDoc(doc(gm, path), data));
+    const create = writeBatch(gm);
+    create.set(doc(gm, index), { entries });
+    create.set(doc(gm, path), data);
+    await assertSucceeds(create.commit());
+    await assertSucceeds(getDoc(doc(player, index)));
+    await assertFails(getDoc(doc(environment.unauthenticatedContext().firestore(), index)));
+    await assertFails(updateDoc(doc(player, index), { entries: {} }));
+    await assertFails(deleteDoc(doc(player, index)));
+    await assertFails(updateDoc(doc(gm, path), { name: "Lua", revision: 2 }));
     await assertFails(getDoc(doc(environment.unauthenticatedContext().firestore(), path)));
     await assertSucceeds(getDocs(collection(player, "familyTrees")));
     await assertSucceeds(getDoc(doc(player, path)));
@@ -115,7 +128,15 @@ describe("mapa da campanha", () => {
     await assertFails(deleteDoc(doc(player, path)));
     await assertFails(updateDoc(doc(gm, path), { revision: 1 }));
     await assertSucceeds(updateDoc(doc(gm, path), { revision: 2 }));
-    await assertSucceeds(deleteDoc(doc(gm, path)));
+    const rename = writeBatch(gm);
+    rename.update(doc(gm, path), { name: "Lua", revision: 3 });
+    rename.update(doc(gm, index), { ["entries." + id + ".name"]: "Lua" });
+    await assertSucceeds(rename.commit());
+    await assertFails(deleteDoc(doc(gm, path)));
+    const remove = writeBatch(gm);
+    remove.update(doc(gm, index), { entries: {} });
+    remove.delete(doc(gm, path));
+    await assertSucceeds(remove.commit());
   });
 
   it("permite consultar o mapa, mas só o GM altera locais e pastas", async () => {
