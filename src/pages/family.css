@@ -1,0 +1,53 @@
+.family-nav.active { color:var(--cyan) }
+.kin { --kin:var(--cyan); padding-bottom:100px }
+.kin .page-heading,.kin-row,.kin-tools,.kin-legend,.kin-search,.kin-grid button,.kin-dialog button,.kin-row button { display:flex; align-items:center; gap:10px }
+.kin .page-heading,.kin-row,.kin-legend { flex-wrap:wrap }
+.kin-row { margin-bottom:14px; overflow-wrap:anywhere }
+.kin-row h1,.kin-row span { flex:1; margin:0; min-width:135px }
+.kin-row h1 { color:var(--kin); font-size:clamp(20px,3vw,30px) }
+.kin p,.kin-row span,.kin-legend,.kin-search { color:#a3bdce; font-size:13px }
+.kin [role=alert],.kin-dialog [role=alert] { color:#ff9aab }
+.kin-row button:not(.primary),.kin-tools button,.kin-dialog button:not(.primary),.kin-dialog input,.kin-dialog select,.kin-search,.kin-grid button {
+  background:#091a28; color:#d6edf9; border:1px solid #214153; padding:10px 13px; font-size:13px; min-height:40px
+}
+.kin button:hover:not(:disabled),.kin-dialog button:hover:not(:disabled) { border-color:var(--kin,var(--cyan)); color:white }
+.kin button:disabled,.kin-dialog button:disabled { opacity:.55; cursor:default }
+.kin button svg,.kin-search svg,.kin-dialog button svg { width:17px; height:17px; flex:none }
+.kin-search { margin:24px 0 16px; max-width:500px }
+.kin-search input { flex:1; background:transparent; border:0; min-width:0; color:white }
+.kin-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr)); gap:14px }
+.kin-grid button { border-left:3px solid var(--kin); padding:24px 18px; text-align:left; background:linear-gradient(110deg,color-mix(in srgb,var(--kin) 12%,#081522),#081522); gap:18px }
+.kin-grid span { flex:1; font-size:19px; font-weight:bold; overflow-wrap:anywhere }
+.kin-grid small { display:block; color:var(--kin); font-size:10px; text-transform:uppercase; letter-spacing:.18em; margin-bottom:6px }
+.kin-grid button svg:first-child,.kin-empty svg { width:34px; height:34px; color:var(--kin) }
+.kin-empty { text-align:center; padding:10vh 12px; border:1px dashed #234356; background:#09192988 }
+.kin-empty h2 { font-size:18px; margin:16px 0 8px }
+.kin-board { position:relative; height:clamp(400px,63vh,880px); border:1px solid #254559; background:radial-gradient(#1a3445 1px,transparent 1.2px) 0 0/24px 24px,#040e18 }
+.kin-viewport { position:absolute; inset:0; overflow:hidden; cursor:grab; touch-action:none; user-select:none }
+.kin-viewport:active { cursor:grabbing }
+.kin-viewport p { text-align:center; margin:0; position:absolute; inset:45% 15px auto }
+.kin-plane { position:absolute; transform-origin:0 0; top:0; left:0 }
+.kin-plane svg { overflow:visible; position:absolute; pointer-events:none }
+.kin-node { position:absolute; transform:translate(-50%,-50%); padding:0; width:112px; height:146px; border:1px solid var(--kin); border-radius:10px; overflow:hidden; background:#102435; color:white; box-shadow:0 6px 18px #0009 }
+.kin-node img { width:100%; height:100%; object-fit:cover; object-position:center 22%; pointer-events:none }
+.kin-node.fallen { filter:grayscale(1) brightness(.78) }
+.kin-node:hover,.kin-node:focus-visible { box-shadow:0 0 16px color-mix(in srgb,var(--kin) 55%,transparent); z-index:1 }
+.kin-node strong { position:absolute; inset:auto 0 0; padding:32px 5px 9px; background:linear-gradient(transparent,#02101bfa 62%); font-size:13px; overflow-wrap:anywhere }
+.kin-tools { position:absolute; bottom:10px; right:10px; background:#081522; font-size:12px; gap:4px }
+.kin-tools span { width:42px; text-align:center }
+.kin-tools button { padding:8px }
+.kin-legend { margin:16px 0; gap:10px 20px; font-size:12px }
+.kin-legend i { display:inline-block; width:22px; border-width:2px 0 0; margin:0 7px 3px 0 }
+.kin-dialog,.kin-dialog label,.kin-choices { display:grid; gap:12px; min-width:0; grid-template-columns:minmax(0,1fr) }
+.kin-dialog { padding:18px; max-height:70dvh; overflow:auto }
+.kin-dialog label { font-size:13px; gap:6px }
+.kin-dialog a { color:var(--cyan) }
+.kin-choices { overflow:auto; max-height:40vh; gap:4px }
+.kin-choices button { text-align:left }
+.kin-dialog .kin-row { margin:0 }
+@media(max-width:600px) {
+  .kin-row { gap:6px }
+  .kin-row h1 { order:-1; flex-basis:100% }
+  .kin-row button:not(.primary) { font-size:12px; padding:8px }
+  .kin .page-heading { align-items:flex-start }
+}

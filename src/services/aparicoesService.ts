@@ -1,5 +1,5 @@
 import type { User } from "firebase/auth";
-import { collection, doc, getDocsFromServer, runTransaction } from "firebase/firestore";
+import { collection, doc, documentId, getDocsFromServer, query, runTransaction, where } from "firebase/firestore";
 import { isNpcAccent, type NpcAccent } from "../config/npcAccents";
 import { db } from "../lib/firebase";
 
@@ -65,12 +65,16 @@ async function request(user: User, path: string, options: RequestInit = {}) {
   return response;
 }
 
-export async function loadNpcs(user: User, signal?: AbortSignal): Promise<LoadedNpcs> {
-  const response = await request(user, "catalogo", { signal });
+export async function loadNpcs(user: User, signal?: AbortSignal, ids?: string[]): Promise<LoadedNpcs> {
+  if (ids && !ids.length) return { topics: [], records: [], editsAvailable: true, topicsAvailable: false };
+  const response = await request(user, ids ? "catalogo?ids=" + ids.join(",") : "catalogo", { signal });
   const catalog: NpcCatalog = await response.json();
+  const editsRef = collection(db, "aparicaoEdits");
+  const groups = ids && Array.from({ length: Math.ceil(ids.length / 30) }, (_, i) => ids.slice(i * 30, i * 30 + 30));
   const [saved, customTopics] = await Promise.allSettled([
-    getDocsFromServer(collection(db, "aparicaoEdits")),
-    getDocsFromServer(collection(db, "aparicaoTopics")),
+    groups ? Promise.all(groups.map(group => getDocsFromServer(query(editsRef, where(documentId(), "in", group)))))
+      .then(result => ({ docs: result.flatMap(snapshot => snapshot.docs) })) : getDocsFromServer(editsRef),
+    ids ? Promise.resolve({ docs: [] }) : getDocsFromServer(collection(db, "aparicaoTopics")),
   ]);
   const topics = [...catalog.topics];
   if (customTopics.status === "fulfilled") {
@@ -109,7 +113,7 @@ export async function loadNpcs(user: User, signal?: AbortSignal): Promise<Loaded
     return edit ? { ...original, ...edit, createdAt, topicId: original.topicId, originalImage: original.image } : { ...original, createdAt };
   });
   const created = Array.from(edits.values()).flatMap((edit) => edit.topicId ? [{ ...edit, topicId: edit.topicId }] : []);
-  return { topics, records: [...created, ...records], editsAvailable: saved.status === "fulfilled", topicsAvailable: customTopics.status === "fulfilled" };
+  return { topics, records: [...created, ...records], editsAvailable: saved.status === "fulfilled", topicsAvailable: !ids && customTopics.status === "fulfilled" };
 }
 
 export async function refreshPortraitSession(user: User) {

@@ -1,4 +1,4 @@
-import { CalendarDays, LogOut, Map, Shield, ShieldHalf, UserRound, UsersRound } from "lucide-react";
+import { CalendarDays, LogOut, Map, Network, Shield, ShieldHalf, UserRound, UsersRound } from "lucide-react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../features/auth/AuthContext";
 import { logout } from "../services/authService";
@@ -21,6 +21,7 @@ export function Layout() {
           <NavLink to="/esquadroes" className="squad-nav"><ShieldHalf /> Esquadrões</NavLink>
           <NavLink to="/calendario" className="calendar-nav"><CalendarDays /> Calendário</NavLink>
           <NavLink to="/mapa" className="map-nav"><Map /> Mapa</NavLink>
+          <NavLink to="/arvore" className="family-nav"><Network /> Árvore</NavLink>
           {profile?.role === "admin" && (
             <Link to="/admin">
               <Shield /> Controle
@@ -41,6 +42,7 @@ export function Layout() {
         <NavLink to="/esquadroes" className="squad-nav">Esquadrões</NavLink>
         <NavLink to="/calendario" className="calendar-nav">Calendário</NavLink>
         <NavLink to="/mapa" className="map-nav">Mapa</NavLink>
+        <NavLink to="/arvore" className="family-nav">Árvore</NavLink>
         {profile?.role === "admin" && <Link to="/admin">Controle</Link>}
         <button onClick={signOut}>Sair</button>
       </footer>
