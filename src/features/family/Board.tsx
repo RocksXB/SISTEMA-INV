@@ -5,7 +5,7 @@ import { npcCardStatus } from "../aparicoes/npcStatus";
 import { kinds, vertical, type Family, type Member } from "./model";
 
 type View = { x: number; y: number; scale: number };
-type Drag = { pointer: number; x: number; y: number; start: View; member?: Member; moved: boolean };
+type Drag = { pointer: number; x: number; y: number; start: View; member?: Member; moved: boolean; port: boolean };
 
 function fit(members: Member[], el: HTMLElement): View {
   const xs = members.map(m => m.x), ys = members.map(m => m.y);
@@ -16,11 +16,35 @@ function fit(members: Member[], el: HTMLElement): View {
   return { x: (w-(left+right)*scale)/2, y: (h-(top+bottom)*scale)/2, scale };
 }
 
-export default function Board({ tree, cards, edit, move, select, reset }: {
+export default function Board({ tree, cards, edit, move, select, reset, link }: {
+  link: (from: string, to: string) => void;
   tree: Family; cards: Map<string, Npc>; edit: boolean; move: (m: Member) => void; select: (id: string) => void; reset: number;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
+  const [source, setSource] = useState("");
+  const [wire, setWire] = useState<{ start: Member; x: number; y: number; target?: string }>();
+  function cancel() {
+    drag.current = null;
+    setSource("");
+    setWire(undefined);
+  }
+  useLayoutEffect(() => {
+    if (!edit) cancel();
+    function escape(e: KeyboardEvent) { if (e.key === "Escape") cancel(); }
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [edit]);
+  function activate(id: string, port: boolean) {
+    if (edit && source) {
+      if (source !== id) link(source, id);
+      cancel();
+    } else if (edit && port) setSource(id);
+    else select(id);
+  }
+  function targetAt(x: number, y: number) {
+    return document.elementFromPoint(x,y)?.closest<HTMLButtonElement>("button[data-id]")?.dataset.id;
+  }
   const [view, setView] = useState<View>({ x: 0, y: 0, scale: 1 });
   const latest = useRef(tree.members);
   useLayoutEffect(() => { latest.current = tree.members; }, [tree.members]);
@@ -43,7 +67,8 @@ export default function Board({ tree, cards, edit, move, select, reset }: {
         if (e.button !== 0 || drag.current) return;
         const target = (e.target as HTMLElement).closest("button");
         (target || e.currentTarget).setPointerCapture(e.pointerId);
-        drag.current = { pointer: e.pointerId, x: e.clientX, y: e.clientY, start: view, moved: false, member: positions.get(target?.dataset.id || "") };
+        drag.current = { pointer: e.pointerId, x: e.clientX, y: e.clientY, start: view, moved: false,
+          port: !!target?.classList.contains("kin-port"), member: positions.get(target?.dataset.id || "") };
       }}
       onPointerMove={e => {
         const d = drag.current;
@@ -51,16 +76,28 @@ export default function Board({ tree, cards, edit, move, select, reset }: {
         const dx = e.clientX-d.x, dy = e.clientY-d.y;
         if (!d.moved && Math.hypot(dx,dy) < 5) return;
         d.moved = true;
-        if (edit && d.member) move({ id: d.member.id, x: Math.round(d.member.x+dx/d.start.scale), y: Math.round(d.member.y+dy/d.start.scale) });
+        if (edit && d.member && d.port) {
+          const rect = e.currentTarget.getBoundingClientRect();
+          const target = targetAt(e.clientX,e.clientY);
+          setSource("");
+          setWire({ start: d.member, x: (e.clientX-rect.left-view.x)/view.scale, y: (e.clientY-rect.top-view.y)/view.scale,
+            target: target !== d.member.id ? target : undefined });
+        } else if (edit && d.member) move({ id: d.member.id, x: Math.round(d.member.x+dx/d.start.scale), y: Math.round(d.member.y+dy/d.start.scale) });
         else setView({ ...d.start, x: d.start.x+dx, y: d.start.y+dy });
       }}
       onPointerUp={e => {
         const d = drag.current;
         if (d?.pointer !== e.pointerId) return;
         drag.current = null;
-        if (!d.moved && d.member) select(d.member.id);
+        if (!d.moved && d.member) activate(d.member.id, d.port);
+        else if (d.port && d.member && edit) {
+          const id = targetAt(e.clientX,e.clientY);
+          if (id && id !== d.member.id && positions.has(id)) link(d.member.id, id);
+          cancel();
+        } else if (!d.moved) cancel();
       }}
-      onPointerCancel={() => { drag.current = null; }}>
+      onPointerCancel={cancel}
+      onLostPointerCapture={e => { if (drag.current?.pointer === e.pointerId) cancel(); }}>
       {!tree.members.length && <p>{edit ? "Adicione personagens para montar a árvore." : "Esta família ainda não tem integrantes."}</p>}
       <div className="kin-plane" style={{ transform: "translate("+view.x+"px,"+view.y+"px) scale("+view.scale+")" }}>
         <svg width="1" height="1" aria-hidden="true">
@@ -78,14 +115,25 @@ export default function Board({ tree, cards, edit, move, select, reset }: {
         {tree.members.map(m => {
           const npc = cards.get(m.id);
           const dead = npc && npcCardStatus(npc.fields, "") === "morto";
-          return <button key={m.id} data-id={m.id} className={"kin-node"+(dead ? " fallen" : "")}
-            title={npc?.name} style={{ left: m.x, top: m.y }} onClick={e => { if (!e.detail) select(m.id); }}>
+          const active = source === m.id || wire?.target === m.id || wire?.start.id === m.id;
+          return <button key={m.id} data-id={m.id} className={"kin-node"+(dead ? " fallen" : "")+(active ? " kin-active" : "")}
+            title={npc?.name} style={{ left: m.x, top: m.y }} onClick={e => { if (!e.detail) activate(m.id,false); }}>
             {npc?.image ? <img src={portraitSrc(npc.image)} alt="" draggable={false}/> : <UserRound/>}
             <strong>{npc?.name || "Indisponível"}</strong>
           </button>;
         })}
+        {wire && <svg className="kin-wire" width="1" height="1" aria-hidden="true">
+          <line x1={wire.start.x+54} y1={wire.start.y-44} x2={wire.x} y2={wire.y} stroke="var(--kin)" strokeDasharray="6 4" strokeWidth="2.5" vectorEffect="non-scaling-stroke"/>
+          <circle cx={wire.x} cy={wire.y} r={5/view.scale} fill="var(--kin)"/>
+        </svg>}
+        {edit && tree.members.length > 1 && tree.members.map(m => <button key={m.id} data-id={m.id}
+          className="kin-port" aria-label={"Vincular "+(cards.get(m.id)?.name || "integrante")} aria-pressed={source===m.id}
+          title="Arraste até outro retrato ou clique para vincular"
+          style={{ left: m.x+54, top: m.y-44, transform: "translate(-50%,-50%) scale("+Math.min(1.6,1/view.scale)+")" }}
+          onClick={e => { if (!e.detail) activate(m.id,true); }}><Plus/></button>)}
       </div>
     </div>
+    {source && <button className="kin-cancel" onClick={cancel}>Escolha outro retrato · Cancelar ×</button>}
     <div className="kin-tools">
       <button aria-label="Afastar" onClick={() => zoom(.8)}><Minus/></button>
       <span>{Math.round(view.scale*100)}%</span>

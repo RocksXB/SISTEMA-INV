@@ -34,6 +34,13 @@
 .kin-node:hover,.kin-node:focus-visible { box-shadow:0 0 16px color-mix(in srgb,var(--kin) 55%,transparent); z-index:1 }
 .kin-node strong { position:absolute; inset:auto 0 0; padding:32px 5px 9px; background:linear-gradient(transparent,#02101bfa 62%); font-size:13px; overflow-wrap:anywhere }
 .kin-tools { position:absolute; bottom:10px; right:10px; background:#081522; font-size:12px; gap:4px }
+.kin-port,.kin-cancel { position:absolute; z-index:3; background:#061724; border:1px solid var(--kin); color:var(--kin) }
+.kin-port { display:grid; place-items:center; width:30px; height:30px; padding:0; border-radius:50%; cursor:crosshair; box-shadow:0 2px 9px #000a }
+.kin-port svg { pointer-events:none }
+.kin .kin-port:is(:hover,:focus-visible,[aria-pressed=true]) { background:var(--kin); color:#041521 }
+.kin-node.kin-active { outline:3px solid var(--kin); outline-offset:4px }
+.kin-wire { z-index:2 }
+.kin-cancel { top:10px; left:50%; transform:translateX(-50%); padding:9px 12px; border-radius:18px; width:max-content; max-width:95%; font-size:12px }
 .kin-tools span { width:42px; text-align:center }
 .kin-tools button { padding:8px }
 .kin-legend { margin:16px 0; gap:10px 20px; font-size:12px }
