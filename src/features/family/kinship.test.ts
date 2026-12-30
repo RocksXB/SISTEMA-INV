@@ -11,10 +11,16 @@ describe("parentesco calculado", () => {
     expect(kinship(family,false,true).visible).toEqual(family);
     expect(family).toHaveLength(4);
   });
-  it("distingue dados incompletos, meio-irmãos e adoção", () => {
+  it("reconhece meio-irmãos com apenas um genitor comum, mesmo sem os demais cadastrados", () => {
     const partial = family.slice(0,3);
-    expect(kinship(partial,true,false).inferred[0].type).toBe("sibling");
+    expect(kinship(family.slice(0,2),true,false).inferred).toEqual([tie("c","d","half")]);
+    expect(kinship(partial,true,false).inferred[0].type).toBe("half");
     expect(kinship([...partial,tie("e","d")],true,false).inferred[0].type).toBe("half");
+    expect(kinship([...partial,tie("b","d")],true,false).inferred[0].type).toBe("sibling");
+    expect(kinship([...partial,tie("d","c","sibling")],true,false).inferred).toHaveLength(0);
+  });
+  it("não conta adoção ou padrasto como segundo genitor biológico", () => {
+    expect(kinship([...family.slice(0,2),tie("b","c","adoption"),tie("b","d","adoption")],true,false).inferred[0].type).toBe("half");
     expect(kinship([tie("a","c"),tie("a","d","adoption")],true,false).inferred[0].type).toBe("adoptiveSibling");
     expect(kinship([tie("a","c"),tie("a","d","step")],true,false).inferred).toHaveLength(0);
   });

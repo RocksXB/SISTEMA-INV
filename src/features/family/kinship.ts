@@ -45,9 +45,8 @@ export function kinship(manual: Tie[], automatic: boolean, showExtended: boolean
       if (taken.has(pair(a,b))) continue;
       const left = biological.get(a), right = biological.get(b);
       const common = left && right ? [...left].filter(p => right.has(p)).length : 0;
-      // A missing second parent is not evidence of different parents.
-      const half = common === 1 && (left?.size ?? 0) >= 2 && (right?.size ?? 0) >= 2;
-      suggest(a,b,!common ? "adoptiveSibling" : half ? "half" : "sibling");
+      // Count shared biological parents only, even when the other parent is unknown.
+      suggest(a,b,common === 0 ? "adoptiveSibling" : common === 1 ? "half" : "sibling");
       relate(a,b);
     }
   }
