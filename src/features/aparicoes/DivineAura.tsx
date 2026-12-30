@@ -94,8 +94,8 @@ export function DivineAura({ accent }: { accent: NpcAccent }) {
       } else {
         // Off-screen canvases keep no full-size backing buffer.
         size = null;
-        if (canvas.width !== 1) canvas.width = 1;
-        if (canvas.height !== 1) canvas.height = 1;
+        if (canvas && canvas.width !== 1) canvas.width = 1;
+        if (canvas && canvas.height !== 1) canvas.height = 1;
       }
       setRunning(paint, onScreen && !motion.matches);
     }
