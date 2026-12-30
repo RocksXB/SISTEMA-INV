@@ -16,7 +16,8 @@ function fit(members: Member[], el: HTMLElement): View {
   return { x: (w-(left+right)*scale)/2, y: (h-(top+bottom)*scale)/2, scale };
 }
 
-export default function Board({ tree, cards, edit, move, select, reset, link, inspect }: {
+export default function Board({ tree, cards, edit, move, select, reset, link, inspect, inferredCount }: {
+  inferredCount: number;
   inspect: (ties: Tie[]) => void;
   link: (from: string, to: string) => void;
   tree: Family; cards: Map<string, Npc>; edit: boolean; move: (m: Member) => void; select: (id: string) => void; reset: number;
@@ -119,10 +120,11 @@ export default function Board({ tree, cards, edit, move, select, reset, link, in
               ? "M"+a.x+" "+a.y+" V"+(Math.min(a.y,b.y)-96)+" H"+b.x+" V"+b.y
               : "M"+a.x+" "+a.y+" V"+y+" H"+b.x+" V"+b.y
               : "M"+a.x+" "+a.y+" H"+x+" V"+b.y+" H"+b.x;
+            const automatic = i < inferredCount;
             return <g key={i} className="kin-edge" fill="none">
-              <path d={path} stroke={color} strokeWidth="2" strokeDasharray={dash}/>
+              <path d={path} stroke={color} opacity={automatic ? .8 : 1} strokeWidth="2" strokeDasharray={automatic ? "3 4" : dash}/>
               <path data-tie={i} d={path} stroke="transparent" strokeWidth="18" vectorEffect="non-scaling-stroke" pointerEvents="stroke">
-                <title>{cards.get(from)?.name} · {tieLabel(tie)} · {cards.get(to)?.name}</title>
+                <title>{cards.get(from)?.name} · {tieLabel(tie)} · {cards.get(to)?.name}{automatic ? " (automático)" : ""}</title>
               </path>
             </g>;
           })}

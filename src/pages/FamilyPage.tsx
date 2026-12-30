@@ -1,4 +1,5 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { kinship } from "../features/family/kinship";
 import { ArrowLeft, ChevronRight, Network, Plus, Save, Search, Settings, UserPlus } from "lucide-react";
 import { Loading, Modal } from "../components/Ui";
 import { useAuth } from "../features/auth/AuthContext";
@@ -37,6 +38,10 @@ export default function FamilyPage() {
   const [reset, setReset] = useState(0);
   const dirty = !!tree && fingerprint(tree) !== saved;
   const hasImages = !!tree?.members.length;
+  const [automatic, setAutomatic] = useState(true);
+  const [extended, setExtended] = useState(false);
+  const manual = tree?.links;
+  const { visible, inferred } = useMemo(() => kinship(manual || [], automatic, extended), [manual, automatic, extended]);
   useEffect(() => {
     if (!user) return;
     const ctl = new AbortController();
@@ -142,8 +147,9 @@ export default function FamilyPage() {
   const name = (id: string) => cards.get(id)?.name || "Indisponível";
   const options = members.map(m => <option key={m.id} value={m.id}>{name(m.id)}</option>);
   const choices = catalog?.filter(n => !members.some(m => m.id === n.id) && matches(n.name,term));
-  const title = modal === "edge" ? gm ? "Editar vínculo" : "Vínculo" : modal === "overlap" ? "Escolha o vínculo" : modal === "member" ? name(from) : modal === "settings" ? tree.revision ? "Editar família" : "Nova família" : modal === "add" ? "Adicionar personagens" : "Vínculos";
-  const describe = (l: Tie) => <>{name(l.from)} · <b style={{color:kinds[l.type][1]}}>{tieLabel(l)}</b> · {name(l.to)}</>;
+  const derived = modal === "edge" && inferred.includes(hits[0]);
+  const title = modal === "edge" ? derived ? "Vínculo automático" : gm ? "Editar vínculo" : "Vínculo" : modal === "overlap" ? "Escolha o vínculo" : modal === "member" ? name(from) : modal === "settings" ? tree.revision ? "Editar família" : "Nova família" : modal === "add" ? "Adicionar personagens" : "Vínculos";
+  const describe = (l: Tie) => <>{name(l.from)} · <b style={{color:kinds[l.type][1]}}>{tieLabel(l)}</b> · {name(l.to)} {!links.includes(l) && <small>Automático</small>}</>;
   const labelField = <label>Nome do vínculo<input maxLength={60} placeholder="Ex. Irmãos de juramento" value={custom} onChange={e => setCustom(e.target.value)}/></label>;
   const kindField = <>
     <label>Vínculo<select value={kind} onChange={e => { setKind(e.target.value as Kind); setError(""); }}>
@@ -156,12 +162,12 @@ export default function FamilyPage() {
   function applyTie(type: Kind) {
     if (!gm || !tree) return;
     try {
-      setTree(connect(tree, { from, to, type, label: custom }, modal === "edge" ? hits[0] : undefined));
+      setTree(connect(tree, { from, to, type, label: custom }, modal === "edge" && !derived ? hits[0] : undefined));
       if (modal === "ties") { setError(""); setCustom(""); }
       else close();
     } catch (e) { if (e instanceof Error) setError(e.message); }
   }
-  const legend = new Map(links.map(l => [tieLabel(l), kinds[l.type]]));
+  const legend = new Map(visible.map(l => [tieLabel(l), kinds[l.type]]));
   return <main className="page kin" style={tint(tree.accent)}>
     <div className="kin-row">
       <button disabled={busy} onClick={() => { if (!dirty || confirm("Descartar alterações desta família?")) back(); }}><ArrowLeft/> Famílias</button>
@@ -172,18 +178,23 @@ export default function FamilyPage() {
     <div className="kin-row">
       <span>{members.length} integrante{members.length === 1 ? "" : "s"}</span>
       {gm && <button disabled={busy} onClick={picker}><UserPlus/> Adicionar personagem</button>}
-      <button disabled={busy || members.length < 2} onClick={() => { setFrom(members[0].id); setTo(members[1].id); setModal("ties"); }}>Vínculos ({links.length})</button>
+      <button disabled={busy || members.length < 2} onClick={() => { setFrom(members[0].id); setTo(members[1].id); setModal("ties"); }}>Vínculos ({links.length+inferred.length})</button>
       {gm && <button disabled={busy || members.length < 2} onClick={() => {
         setTree({ ...tree, members: generations(members,links) }); setReset(reset+1);
       }}>Organizar gerações</button>}
     </div>
+    <div className="kin-row kin-filters" role="group" aria-label="Exibição da árvore">
+      <button aria-pressed={automatic} onClick={() => setAutomatic(!automatic)}>Vínculos automáticos</button>
+      <button aria-pressed={extended} onClick={() => setExtended(!extended)}>Família estendida</button>
+      <span>{extended ? "Avós, tios, primos e parentes por afinidade visíveis" : "Principais vínculos"} · {inferred.length} automáticos</span>
+    </div>
     {busy && <p role="status">Aguarde…</p>}
     {!modal && notice}
-    <Board tree={tree} cards={cards} edit={gm && !busy && !modal} reset={reset} move={next => setTree({ ...tree, members: members.map(m => m.id === next.id ? next : m) })}
+    <Board tree={{...tree, links:visible}} inferredCount={inferred.length} cards={cards} edit={gm && !busy && !modal} reset={reset} move={next => setTree({ ...tree, members: members.map(m => m.id === next.id ? next : m) })}
       inspect={inspect} link={(a,b) => { setFrom(a); setTo(b); setError(""); setModal("quick"); }}
       select={id => { if (!busy) { setFrom(id); setModal("member"); } }}/>
     <div className="kin-legend">{Array.from(legend, ([label,[,color,dash]]) => <span key={label}><i style={{ borderColor: color, borderStyle: dash ? "dashed" : "solid" }}/>{label}</span>)}</div>
-    {!!links.length && <p>{gm ? "Clique em uma linha para editar ou excluir o vínculo." : "Clique em uma linha para consultar o vínculo."}</p>}
+    {!!visible.length && <p>Clique na linha para consultar o vínculo. {gm && "Você pode editar os manuais ou tornar um automático manual."}</p>}
     <p>Arraste o fundo para navegar. Clique num retrato para ver os vínculos e a ficha. {gm && "Arraste o + até outro retrato para vincular ou toque no + e depois no destino. Mova os retratos e salve ao terminar."}</p>
     {modal && <Modal title={title} onClose={() => { if (!busy) { if (!tree.revision && modal === "settings" && !tree.name.trim() && !members.length) back(); else close(); } }}>
       <div className="kin-dialog">
@@ -205,6 +216,7 @@ export default function FamilyPage() {
         </>}
         {modal === "overlap" && hits.map((l,i) => <button key={i} onClick={() => inspect([l])}><span>{describe(l)}</span></button>)}
         {modal === "edge" && !gm && <span>{describe(hits[0])}</span>}
+        {derived && gm && <p>Calculado a partir dos vínculos da família. Ao tornar manual, o vínculo escolhido passa a ter prioridade e deixa de ser recalculado.</p>}
         {(modal === "quick" || modal === "edge") && gm && <>
           <div className="kin-row"><span>{name(from)} → {name(to)}</span>
             <button onClick={() => { setFrom(to); setTo(from); setError(""); }}>⇄ Inverter</button>
@@ -212,11 +224,11 @@ export default function FamilyPage() {
         </>}
         {modal === "edge" && gm && <>
           {kindField}
-          <button className="primary" onClick={() => applyTie(kind)}>Aplicar alteração</button>
-          <button className="kin-delete" onClick={() => {
+          <button className="primary" onClick={() => applyTie(kind)}>{derived ? "Tornar manual" : "Aplicar alteração"}</button>
+          {!derived && <button className="kin-delete" onClick={() => {
             if (!confirm("Excluir o vínculo “"+tieLabel(hits[0])+"” entre "+name(hits[0].from)+" e "+name(hits[0].to)+"?")) return;
             setTree({ ...tree, links: links.filter(l => l !== hits[0]) }); close();
-          }}>Excluir vínculo</button>
+          }}>Excluir vínculo</button>}
         </>}
         {modal === "quick" && gm && <>
           <input type="search" aria-label="Buscar vínculo" placeholder="Buscar vínculo ou categoria" value={filter} onChange={e => setFilter(e.target.value)}/>
@@ -240,9 +252,9 @@ export default function FamilyPage() {
         {notice}
         {(modal === "member" || modal === "ties") && <>
           {modal === "member" && cards.has(from) && <a href={"/aparicoes?personagem="+from} target="_blank" rel="noopener noreferrer">Abrir ficha ↗</a>}
-          {links.filter(l => modal === "ties" || l.from === from || l.to === from).map((l,i) => <div className="kin-row" key={i}>
+          {[...links,...inferred].filter(l => modal === "ties" || l.from === from || l.to === from).map((l,i) => <div className="kin-row" key={i}>
             <span>{describe(l)}</span>
-            {gm && <button onClick={() => inspect([l])}>Editar vínculo</button>}
+            {gm && <button onClick={() => inspect([l])}>{links.includes(l) ? "Editar vínculo" : "Ver automático"}</button>}
           </div>)}
           {modal === "member" && gm && <button onClick={() => {
             if (!confirm("Remover o integrante e seus vínculos desta família? A ficha será mantida.")) return;

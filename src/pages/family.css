@@ -43,6 +43,12 @@
 .kin-cancel { top:10px; left:50%; transform:translateX(-50%); padding:9px 12px; border-radius:18px; width:max-content; max-width:95%; font-size:12px }
 .kin-tools span { width:42px; text-align:center }
 .kin-tools button { padding:8px }
+.kin-filters button[aria-pressed] { min-height:32px; padding:6px 10px; font-size:12px; border-radius:5px }
+.kin-filters button[aria-pressed]::before { content:""; border:1px solid currentColor; width:8px; height:8px; border-radius:50% }
+.kin-filters button[aria-pressed=true] { border-color:var(--kin); color:var(--kin); background:color-mix(in srgb,var(--kin) 10%,#071824) }
+.kin-filters button[aria-pressed=true]::before { background:var(--kin) }
+.kin-filters span { font-size:12px }
+.kin-dialog small { display:inline-block; padding:2px 6px; color:var(--cyan); border:1px solid #286174; border-radius:4px }
 .kin-edge [data-tie] { cursor:pointer; pointer-events:stroke }
 .kin-edge:hover path:first-child { stroke-width:4; filter:drop-shadow(0 0 4px #aff) }
 .kin-kinds { max-height:38dvh; overflow:auto; padding-right:6px; overscroll-behavior:contain }
