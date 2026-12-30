@@ -169,29 +169,39 @@
 .npc-card[data-status="morto"] dt { color: #acb6bf; }
 .npc-card[data-status="divindade"] {
   --status-color: #f6db95;
+  position: relative;
+  isolation: isolate;
   border-color: #887348;
-  box-shadow: 0 0 18px #ddb85b1c, inset 0 0 13px #ddb85b0b;
+  box-shadow: 0 0 13px color-mix(in srgb, var(--accent) 18%, transparent);
 }
-.npc-card[data-status="divindade"] .npc-card-head {
+/* Only grids containing a divine card get extra room for the decorative aura. */
+.npc-grid:has(.npc-card[data-aura]) {
+  gap: 18px;
+  padding: 24px 22px 28px;
+  overflow: clip;
+}
+.npc-card[data-aura] .npc-card-head {
   position: relative;
   overflow: hidden;
-  background: radial-gradient(ellipse at 10% 0%, #dbaf5340, transparent 75%), #101921;
+  background: radial-gradient(ellipse at 10% 0%, color-mix(in srgb, var(--accent) 17%, transparent), transparent 75%);
 }
-.npc-card[data-status="divindade"] .npc-card-head::after {
-  content: "";
+.npc-card[data-aura] > :not(.npc-divine-aura) {
+  position: relative;
+  z-index: 1;
+}
+/* The single transparent canvas is behind the content and cannot intercept clicks. */
+.npc-divine-aura {
   position: absolute;
-  inset: 0;
-  background: linear-gradient(115deg, transparent 42%, #ffe4ae24 50%, transparent 58%);
+  inset: -42px;
+  width: calc(100% + 84px);
+  height: calc(100% + 84px);
   pointer-events: none;
-  transform: translateX(-100%);
-  animation: npc-divine-glint 8s ease-in-out infinite;
+  z-index: 0;
+  clip-path: inset(14px 22px 14px 22px);
 }
-@keyframes npc-divine-glint {
-  0%, 18% { transform: translateX(-100%); }
-  38%, 100% { transform: translateX(100%); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .npc-card[data-status="divindade"] .npc-card-head::after { animation: none; }
+@media (max-width: 480px) {
+  .npc-grid:has(.npc-card[data-aura]) { padding: 20px 16px 24px; }
+  .npc-divine-aura { clip-path: inset(18px 28px 18px 28px); }
 }
 .npc-role { margin: 8px 0 0; font-size: 12px; }
 .npc-type {
