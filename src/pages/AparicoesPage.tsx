@@ -5,7 +5,9 @@ import { useSearchParams } from "react-router-dom";
 import { Empty, ErrorState, Loading, Modal, Panel } from "../components/Ui";
 import { CatalogOrder } from "../components/CatalogOrder";
 import { compareCatalogEntries, type CatalogSort } from "../utils/catalogSort";
-import { npcAccents } from "../config/npcAccents";
+import { isNpcAccent, npcAccents } from "../config/npcAccents";
+import { DivineAura } from "../features/aparicoes/DivineAura";
+import { divineAuraAccent } from "../features/aparicoes/divineAuraAccent";
 import { useAuth } from "../features/auth/AuthContext";
 import { NpcEditor } from "../features/aparicoes/NpcEditor";
 import { isDivineTopic, npcCardStatus } from "../features/aparicoes/npcStatus";
@@ -38,6 +40,8 @@ function Facts({ fields, detail = false }: { fields: NpcField[]; detail?: boolea
 function NpcCard({ npc, topic, campaignDate, onEdit, onNotes }: { npc: Npc; topic: string; campaignDate: string; onEdit?: () => void; onNotes?: () => void }) {
   const [imageFailed, setImageFailed] = useState(false);
   const status = npcCardStatus(npc.fields, topic);
+  const accent = isNpcAccent(npc.accent) ? npc.accent : "cyan";
+  const auraAccent = divineAuraAccent(status, accent);
   const date = parseCampaignDate(campaignDate);
   const age = date && npcAgeLabel(npc, date);
   const birth = npcBirthday(npc.fields);
@@ -59,8 +63,9 @@ function NpcCard({ npc, topic, campaignDate, onEdit, onNotes }: { npc: Npc; topi
   const summary = other.filter(([label]) => summaryFields.has(normalize(label)));
   const details = other.filter(([label]) => !summaryFields.has(normalize(label)));
   return (
-    <article className="npc-card" data-status={status}
-      style={{ "--npc-accent": npcAccents[npc.accent || "cyan"][1] } as CSSProperties}>
+    <article className="npc-card" data-status={status} data-aura={auraAccent}
+      style={{ "--npc-accent": npcAccents[accent][1] } as CSSProperties}>
+      {auraAccent && <DivineAura accent={auraAccent} />}
       <header className="npc-card-head">
         <div className="npc-portrait">
           <span aria-hidden="true">{npc.name.split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase()}</span>
