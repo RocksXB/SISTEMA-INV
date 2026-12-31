@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { NpcAccent } from "../../config/npcAccents";
-import { paintInner, paintOuter } from "./divineAuraEngine.js";
+import { paintNpcInner, paintNpcOuter } from "./divineAuraEngine.js";
+import type { AnimatedNpcStatus } from "./npcStatus";
 
 type AuraJob = (time: number) => void;
 const activeJobs = new Set<AuraJob>();
@@ -18,7 +19,7 @@ function frame(now: number) {
   scheduledFrame = 0;
   if (!activeJobs.size || document.hidden) return;
   // A single loop per page. Crowded lists or slower devices use a 30 FPS budget.
-  const interval = activeJobs.size > 6 || previousCost > 13 ? 1000 / 30 : 1000 / 60;
+  const interval = activeJobs.size > 10 || previousCost > 25 ? 1000 / 24 : activeJobs.size > 6 || previousCost > 13 ? 1000 / 30 : 1000 / 60;
   if (now - lastPaint >= interval - 1) {
     const start = performance.now();
     activeJobs.forEach((job) => job(now / 1000));
@@ -39,8 +40,8 @@ function setRunning(job: AuraJob, running: boolean) {
   } else schedule();
 }
 
-/** Decorative only; mounted only for cards with the Divindade visual status. */
-export function DivineAura({ accent }: { accent: NpcAccent }) {
+/** Decorative only; mounted for one of the three animated status families. */
+export function DivineAura({ accent, status }: { accent: NpcAccent; status: AnimatedNpcStatus }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -79,10 +80,11 @@ export function DivineAura({ accent }: { accent: NpcAccent }) {
       const { width, height, cw, ch, pad } = size;
       ctx.clearRect(0, 0, cw, ch);
       // Outer trails and inner glow share one transparent canvas under the card contents.
-      paintOuter(ctx, width, height, pad, time, accent, 1.05);
+      const intensity = status === "divindade" ? 1.05 : 1.12;
+      paintNpcOuter(ctx, width, height, pad, time, accent, status, intensity);
       ctx.save();
       ctx.translate(pad, pad);
-      paintInner(ctx, width, height, time, accent, 1.05);
+      paintNpcInner(ctx, width, height, time, accent, status, intensity);
       ctx.restore();
     }
 
@@ -137,7 +139,7 @@ export function DivineAura({ accent }: { accent: NpcAccent }) {
       canvas.width = 1;
       canvas.height = 1;
     };
-  }, [accent]);
+  }, [accent, status]);
 
   return <canvas ref={canvasRef} className="npc-divine-aura" aria-hidden="true" />;
 }
