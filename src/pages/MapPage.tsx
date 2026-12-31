@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Compass, Folder, FolderPlus, Images, MapPin, Pencil, Plus, Search, Trash2, ZoomIn } from "lucide-react";
 import { CatalogOrder } from "../components/CatalogOrder";
 import { ErrorState, Loading, Modal } from "../components/Ui";
-import { npcAccents } from "../config/npcAccents";
+import { npcAccentInk } from "../config/npcAccents";
 import { useAuth } from "../features/auth/AuthContext";
 import { MapEditor } from "../features/map/MapEditor";
 import { normalizeNpcText, portraitSrc } from "../services/aparicoesService";
@@ -12,7 +12,7 @@ import type { MapEntry } from "../utils/mapEntry";
 import { mapTree } from "../utils/mapTree";
 import "./map.css";
 
-const color = (item: MapEntry) => ({ "--ink": npcAccents[item.accent][1] } as CSSProperties);
+const color = (item: MapEntry) => ({ "--ink": npcAccentInk(item.accent) } as CSSProperties);
 const count = (n: number) => n === 1 ? "1 local" : n + " locais";
 
 export default function MapPage() {

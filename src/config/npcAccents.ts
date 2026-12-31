@@ -13,10 +13,19 @@ export const npcAccents = {
   lime: ["Lima", "#c5ed81"],
   teal: ["Turquesa", "#69dbcf"],
   silver: ["Prata", "#c9d9e7"],
+  black: ["Preto", "#080808"],
+  scarlet: ["Vermelho", "#ff0000"],
+  white: ["Branco", "#ffffff"],
+  orange: ["Laranja", "#ff6600"],
 } as const;
 
 export type NpcAccent = keyof typeof npcAccents;
 
 export function isNpcAccent(value: unknown): value is NpcAccent {
   return typeof value === "string" && Object.hasOwn(npcAccents, value);
+}
+
+/** Text and fine lines need contrast against the dark UI; the selected swatch remains true black. */
+export function npcAccentInk(accent: NpcAccent): string {
+  return accent === "black" ? "#c0c3c9" : accent === "scarlet" ? "#ff3434" : npcAccents[accent][1];
 }
