@@ -167,18 +167,35 @@
 .npc-card[data-status="morto"] .npc-portrait img { filter: grayscale(1) brightness(.78); }
 .npc-card[data-status="morto"] h3 { color: #dce2e8; }
 .npc-card[data-status="morto"] dt { color: #acb6bf; }
-.npc-card[data-status="divindade"] {
-  --status-color: #f6db95;
+.npc-card[data-aura] {
   position: relative;
   isolation: isolate;
-  border-color: #887348;
   box-shadow: 0 0 13px color-mix(in srgb, var(--accent) 18%, transparent);
 }
-/* Only grids containing a divine card get extra room for the decorative aura. */
+.npc-card[data-status="divindade"] {
+  --status-color: #f6db95;
+  border-color: #887348;
+}
+.npc-card[data-status="corrompido"] {
+  --status-color: #f4a2b3;
+  background: #100f1a;
+  border-color: color-mix(in srgb, var(--accent) 40%, #39233e);
+}
+.npc-card[data-status="entidade"] {
+  --status-color: #e0e6ff;
+  background: #111722;
+  border-color: color-mix(in srgb, var(--accent) 42%, #535971);
+}
+/* Only grids containing an animated status get extra room for the decorative aura. */
 .npc-grid:has(.npc-card[data-aura]) {
   gap: 18px;
   padding: 24px 22px 28px;
   overflow: clip;
+}
+.npc-grid:has(.npc-card[data-status="corrompido"], .npc-card[data-status="entidade"]) {
+  gap: 22px;
+  padding-top: 28px;
+  padding-bottom: 32px;
 }
 .npc-card[data-aura] .npc-card-head {
   position: relative;
@@ -199,9 +216,13 @@
   z-index: 0;
   clip-path: inset(14px 22px 14px 22px);
 }
+.npc-card[data-status="corrompido"] .npc-divine-aura,
+.npc-card[data-status="entidade"] .npc-divine-aura { clip-path: inset(10px 16px 10px 16px); }
 @media (max-width: 480px) {
   .npc-grid:has(.npc-card[data-aura]) { padding: 20px 16px 24px; }
-  .npc-divine-aura { clip-path: inset(18px 28px 18px 28px); }
+  .npc-divine-aura,
+  .npc-card[data-status="corrompido"] .npc-divine-aura,
+  .npc-card[data-status="entidade"] .npc-divine-aura { clip-path: inset(18px 28px 18px 28px); }
 }
 .npc-role { margin: 8px 0 0; font-size: 12px; }
 .npc-type {

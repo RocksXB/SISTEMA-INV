@@ -3,7 +3,7 @@ import type { User } from "firebase/auth";
 import { ErrorState, Modal } from "../../components/Ui";
 import { npcAccents, type NpcAccent } from "../../config/npcAccents";
 import { ageText, birthdayLabel, birthText, isBirthdayField, npcBirthday, parseBirthday } from "../calendar/npcBirthdays";
-import { isStatusField, specialStatus, type NpcStatus } from "./npcStatus";
+import { isStatusField, npcStatusLabels, specialStatus, type NpcStatus } from "./npcStatus";
 import { prepareNpcPortrait, portraitSourceLimit } from "./portraitCompression";
 import {
   addNpc, fetchNpcImage, normalizeNpcText, portraitSrc, saveNpc,
@@ -57,7 +57,7 @@ export function NpcEditor({ npc, user, topics, creating, campaignDate, onClose, 
       setFields((old) => old.filter((row) => !isStatusField(row.label) || !specialStatus(row.value)));
       return;
     }
-    const value = status === "morto" ? "Morto" : "Divindade";
+    const value = npcStatusLabels[status];
     const current = specialRow || statusRows[0];
     if (current) {
       setFields((old) => old.flatMap((row) => row.key === current.key
@@ -147,8 +147,9 @@ export function NpcEditor({ npc, user, topics, creating, campaignDate, onClose, 
             <label className="npc-status-setting">Status
               <select value={selectedStatus || ""} onChange={(event) => setStatus(event.target.value as "" | NpcStatus)}>
                 <option value="">Padrão do tópico</option>
-                <option value="morto" disabled={!statusRows.length && fieldCount >= 32}>Morto</option>
-                <option value="divindade" disabled={!statusRows.length && fieldCount >= 32}>Divindade</option>
+                {(Object.keys(npcStatusLabels) as NpcStatus[]).map((status) => (
+                  <option key={status} value={status} disabled={!statusRows.length && fieldCount >= 32}>{npcStatusLabels[status]}</option>
+                ))}
               </select>
             </label>
             <fieldset className="npc-palette">

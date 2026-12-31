@@ -1,28 +1,85 @@
 import { describe, expect, it } from "vitest";
 import { npcAccents } from "../../config/npcAccents";
-import { divineAuraAccent } from "./divineAuraAccent";
-import { divineAuraAccents } from "./divineAuraEngine.js";
-import { npcCardStatus } from "./npcStatus";
+import { npcAuraAccent } from "./divineAuraAccent";
+import { divineAuraAccents, specialAuraAccents, paintNpcOuter, paintNpcInner, paintOuter, paintInner } from "./divineAuraEngine.js";
+import { isAnimatedNpcStatus, npcCardStatus, type AnimatedNpcStatus } from "./npcStatus";
 
-describe("aura visual de divindades", () => {
-  it("possui uma receita para cada cor registrada, sem chaves duplicadas", () => {
-    expect([...divineAuraAccents].sort()).toEqual(Object.keys(npcAccents).sort());
-    expect(new Set(divineAuraAccents).size).toBe(Object.keys(npcAccents).length);
+const statuses = ["divindade", "corrompido", "entidade"] as const;
+
+function recordedCanvas() {
+  const trace: unknown[] = [];
+  const properties: Record<PropertyKey, unknown> = { globalAlpha: 1 };
+  const ctx = new Proxy(properties, {
+    get(target, key) {
+      if (Object.hasOwn(target, key)) return target[key];
+      return (...args: unknown[]) => {
+        trace.push([key, ...args]);
+        if (key === "createLinearGradient" || key === "createRadialGradient") {
+          return { addColorStop: (...stops: unknown[]) => trace.push(["addColorStop", ...stops]) };
+        }
+      };
+    },
+    set(target, key, value) {
+      target[key] = value;
+      trace.push(["set", key, typeof value === "object" ? "gradient" : value]);
+      return true;
+    },
+  }) as unknown as CanvasRenderingContext2D;
+  return { ctx, trace };
+}
+
+describe("auras visuais dos status", () => {
+  it("possui uma receita para cada cor registrada em todas as três famílias", () => {
+    const colors = Object.keys(npcAccents).sort();
+    expect([...divineAuraAccents].sort()).toEqual(colors);
+    expect([...specialAuraAccents].sort()).toEqual(colors);
+    expect(new Set(specialAuraAccents).size).toBe(colors.length);
   });
 
-  it("vincula automaticamente a aura à cor de cada ficha divina", () => {
-    for (const accent of Object.keys(npcAccents)) {
-      expect(divineAuraAccent("divindade", accent)).toBe(accent);
+  it("vincula automaticamente a aura à cor da ficha em cada status animado", () => {
+    for (const status of statuses) {
+      expect(isAnimatedNpcStatus(status)).toBe(true);
+      for (const accent of Object.keys(npcAccents)) {
+        expect(npcAuraAccent(status, accent)).toBe(accent);
+      }
+      expect(npcAuraAccent(status, undefined)).toBe("cyan");
+      expect(npcAuraAccent(status, "cor-obsoleta")).toBe("cyan");
     }
-    expect(divineAuraAccent("divindade", undefined)).toBe("cyan");
-    expect(divineAuraAccent("divindade", "cor-obsoleta")).toBe("cyan");
   });
 
-  it("não anima fichas comuns ou mortas e preserva tópicos divinos legados", () => {
-    expect(divineAuraAccent(undefined, "gold")).toBeUndefined();
-    expect(divineAuraAccent("morto", "gold")).toBeUndefined();
-    expect(divineAuraAccent(npcCardStatus([["Status", "MORTO"]], "Divindades"), "rose")).toBeUndefined();
-    expect(divineAuraAccent(npcCardStatus([], "Divindades"), "violet")).toBe("violet");
-    expect(divineAuraAccent(npcCardStatus([["Status", "Divindade"]], "Outro tópico"), "amber")).toBe("amber");
+  it("não anima fichas comuns ou mortas e respeita o status explícito", () => {
+    expect(npcAuraAccent(undefined, "gold")).toBeUndefined();
+    expect(npcAuraAccent("morto", "gold")).toBeUndefined();
+    expect(npcAuraAccent(npcCardStatus([["Status", "MORTO"]], "Divindades"), "rose")).toBeUndefined();
+    expect(npcAuraAccent(npcCardStatus([], "Divindades"), "violet")).toBe("violet");
+    expect(npcAuraAccent(npcCardStatus([["Status", "Corrompido"]], "Divindades"), "amber")).toBe("amber");
+    expect(npcAuraAccent(npcCardStatus([["Status", "Entidade"]], "Divindades"), "silver")).toBe("silver");
+  });
+
+  it("executa as 42 combinações de status e cor sem depender de imagens", () => {
+    for (const status of statuses) {
+      for (const accent of divineAuraAccents) {
+        const { ctx, trace } = recordedCanvas();
+        expect(() => paintNpcOuter(ctx, 320, 254, 42, 1.8, accent, status)).not.toThrow();
+        expect(() => paintNpcInner(ctx, 320, 254, 1.8, accent, status)).not.toThrow();
+        expect(trace.length).toBeGreaterThan(20);
+      }
+    }
+  });
+
+  it("mantém a família divina original e diferencia comportamento dos novos status", () => {
+    const original = recordedCanvas();
+    paintOuter(original.ctx, 320, 254, 42, 1.8, "gold");
+    paintInner(original.ctx, 320, 254, 1.8, "gold");
+    function render(status: AnimatedNpcStatus) {
+      const local = recordedCanvas();
+      paintNpcOuter(local.ctx, 320, 254, 42, 1.8, "gold", status);
+      paintNpcInner(local.ctx, 320, 254, 1.8, "gold", status);
+      return local.trace;
+    }
+    expect(render("divindade")).toEqual(original.trace);
+    expect(render("corrompido")).not.toEqual(render("entidade"));
+    expect(render("corrompido")).not.toEqual(original.trace);
+    expect(render("entidade")).not.toEqual(original.trace);
   });
 });

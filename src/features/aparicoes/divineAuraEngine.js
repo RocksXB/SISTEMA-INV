@@ -328,5 +328,318 @@ function paintInner(c,w,h,t,theme,I=1){
  c.restore()
 }
 
+// Two independent families. Each accent changes the shape language, not just the pigment.
+const statusMix=(a,b,k)=>a.map((x,i)=>Math.round(x+(b[i]-x)*k));
+const statusProfiles={
+ cyan:{seed:11,fracture:0.82,turn:0.5,kind:'electric',entity:'charge'},
+ violet:{seed:21,fracture:0.42,turn:1.2,kind:'tendril',entity:'helix'},
+ amber:{seed:34,fracture:0.65,turn:1.5,kind:'ember',entity:'binary'},
+ green:{seed:47,fracture:0.52,turn:1.0,kind:'thorn',entity:'seed'},
+ rose:{seed:58,fracture:0.35,turn:0.75,kind:'petal',entity:'petal'},
+ blue:{seed:63,fracture:0.47,turn:0.85,kind:'ink',entity:'tide'},
+ indigo:{seed:72,fracture:0.58,turn:1.35,kind:'constellation',entity:'geometry'},
+ magenta:{seed:83,fracture:0.7,turn:1.65,kind:'rune',entity:'seal'},
+ crimson:{seed:94,fracture:0.75,turn:1.15,kind:'vein',entity:'pulse'},
+ copper:{seed:109,fracture:0.81,turn:0.95,kind:'metal',entity:'fragment'},
+ gold:{seed:121,fracture:0.39,turn:1.3,kind:'eclipse',entity:'eclipse'},
+ lime:{seed:136,fracture:0.43,turn:0.7,kind:'spore',entity:'cell'},
+ teal:{seed:149,fracture:0.48,turn:1.6,kind:'mist',entity:'nebula'},
+ silver:{seed:157,fracture:0.88,turn:0.65,kind:'ice',entity:'prism'}
+};
+function shadowBand(c,fn,width,P,t,alpha=.9){
+ const pts=track(fn,38),left=[],right=[];
+ for(let i=0;i<pts.length;i++){
+  const s=i/(pts.length-1),p=pts[i],a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
+  const taper=Math.pow(Math.sin(Math.PI*s),.87),pulse=.76+.22*Math.sin(s*TAU*2.2+t),v=width*taper*pulse;
+  left.push([p[0]-dy/len*v,p[1]+dx/len*v]);right.push([p[0]+dy/len*v*.68,p[1]-dx/len*v*.68])
+ }
+ c.save();c.beginPath();left.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));right.slice().reverse().forEach(p=>c.lineTo(...p));c.closePath();
+ const g=c.createLinearGradient(...pts[0],...pts.at(-1));g.addColorStop(0,rgba(P.rgb,0));g.addColorStop(.18,rgba([13,8,20],alpha*.82));g.addColorStop(.47,rgba([27,10,28],alpha));g.addColorStop(.77,rgba(P.rgb,alpha*.73));g.addColorStop(1,rgba(P.rgb,0));
+ c.fillStyle=g;c.shadowColor=rgba(P.rgb,.6);c.shadowBlur=9;c.fill();c.shadowBlur=0;
+ filament(c,left,.85,P,alpha*.65,true);c.restore()
+}
+function shard(c,x,y,r,angle,P,a,shape=0){
+ c.save();c.translate(x,y);c.rotate(angle);c.globalAlpha=a;
+ c.fillStyle=rgba([11,9,18],.84);c.strokeStyle=rgba(P.light,.8);c.lineWidth=.65;c.beginPath();
+ if(shape===1){c.moveTo(0,-r*1.8);c.lineTo(r*.7,-r*.1);c.lineTo(0,r*1.5);c.lineTo(-r*.7,r*.3)}
+ else{c.moveTo(-r*.65,-r*.9);c.lineTo(r*1.0,-r*.28);c.lineTo(r*.18,r*1.3);c.lineTo(-r*.85,r*.24)}
+ c.closePath();c.fill();c.stroke();c.restore()
+}
+function brokenPath(c,fn,P,seed,t,I){
+ const pts=track(fn,28);
+ // Cracks open and close in short segments, so the edge never turns into a static rectangle.
+ for(let j=0;j<4;j++){
+  const s=fract(t*.12+hash(seed+j*5)),start=Math.floor(s*19),end=start+5+Math.floor(hash(seed+j*2)*3);
+  const seg=pts.slice(start,Math.min(pts.length,end));if(seg.length<2)continue;
+  const mod=seg.map((p,k)=>[p[0]+Math.sin(k*5.1+t*4+j)*1.7,p[1]+Math.cos(k*6.3-t*4+j)*2.2]);
+  filament(c,mod,.8,P,(.50+.45*Math.sin(t*1.8+j)**2)*I,true);
+  const mid=mod[Math.floor(mod.length/2)],a=mod[0],b=mod.at(-1),dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1,nx=dy/l,ny=-dx/l;
+  filament(c,[mid,[mid[0]+nx*5+Math.sin(t+j)*4,mid[1]+ny*5],[mid[0]+nx*10,mid[1]+ny*10]],.48,P,.45*I)
+ }
+}
+function pulseRing(c,x,y,r,P,a,t,broken=false){
+ c.save();c.translate(x,y);c.rotate(t*.45);c.strokeStyle=rgba(P.light,a);c.lineWidth=.9;
+ const n=broken?5:1;
+ for(let j=0;j<n;j++){let from=j*TAU/n+(broken?.14:0);c.beginPath();c.ellipse(0,0,r,r*.77,.3,from,from+(broken?TAU/n*.55:TAU));c.stroke()}
+ c.restore();
+}
+function corruptSignature(c,w,h,t,key,P,I){
+ const x=w-4,y=9,seed=statusProfiles[key].seed,kind=statusProfiles[key].kind;
+ // Different corruption manifestations per existing accent.
+ if(kind==='electric'||kind==='ice'||kind==='vein'){
+  for(let j=0;j<3;j++){const side=j%2?1:-1,edge=side===1?w:0;let f=s=>[edge+side*(6+Math.sin(s*37+t*3+j)*3+Math.sin(s*8-j)*6),h*(.12+.75*s)];brokenPath(c,f,P,seed+j,t,I)}
+  if(kind==='vein'){
+   const v=curve([w+3,h*.11],[w-23,h*.29],[w+7,h*.55],[w+15,h*.77]);brokenPath(c,v,P,seed+5,t*1.4,I);
+   const v2=curve([0,h*.74],[-31,h*.91],[w*.18,h+20],[w*.4,h+4]);shadowBand(c,v2,14,P,t,.85*I)
+  }
+  if(kind==='ice')for(let j=0;j<8;j++){let p=edgePoint(hash(seed+j*3),w,h);shard(c,p.x+p.nx*10,p.y+p.ny*10,4.5,t*.3+j,P,.65*I,1)}
+ }else if(kind==='thorn'){
+  for(let j=0;j<3;j++){const side=j%2?1:-1,edge=side===1?w:0;const f=s=>[edge+side*(6+10*Math.sin(s*9+t*.8+j)),h*(.95-.86*s)];shadowBand(c,f,6,P,t+j,.85*I);for(let k=1;k<8;k++){let [x,y]=f(k/9),dir=(k%2?1:-1)*side;filament(c,[[x,y],[x+dir*6,y-3],[x+dir*9,y-10]],.7,P,.55*I,true)}}
+ }else if(kind==='rune'||kind==='constellation'||kind==='eclipse'){
+  for(const [cx,cy,r] of [[w-5,2,31],[6,h-3,25]]){pulseRing(c,cx,cy,r,P,.65*I,t+seed,true);pulseRing(c,cx,cy,r-5,P,.35*I,-t*.8+seed,true);if(kind==='eclipse'){bloom(c,cx,cy,r,r,P.light,.22*I);c.fillStyle='rgba(5,4,12,.93)';c.beginPath();c.arc(cx,cy,r*.47,0,TAU);c.fill()}}
+  for(let j=0;j<8;j++){let p=edgePoint(hash(seed+j*2)+t*.015,w,h);shard(c,p.x+p.nx*11,p.y+p.ny*11,3.2,t*.5+j,P,.62*I,kind==='rune'?1:0)}
+ }else if(kind==='spore'||kind==='ink'||kind==='mist'){
+  for(let j=0;j<3;j++){const side=j%2?1:-1,edge=side===1?w:0;let fn=s=>[edge+side*(5+11*Math.sin(s*8+t*.6+j)),h*(.12+.74*s)];shadowBand(c,fn,13-j*2,P,t*.9+j,.75*I)}
+  if(kind==='spore')for(let j=0;j<13;j++){const q=fract(t*.14+hash(seed+j)),p=edgePoint(hash(j*9+seed)+q*.12,w,h),r=1.8+hash(j)*3,px=p.x+p.nx*(6+q*19),py=p.y+p.ny*(6+q*19);pulseRing(c,px,py,r,P,Math.sin(q*Math.PI)*.7*I,t,true)}
+ }else if(kind==='petal'){
+  for(let j=0;j<18;j++){const p=edgePoint(hash(j*4+seed)+t*.018,w,h),q=fract(t*.21+hash(j*2)),px=p.x+p.nx*(7+q*19),py=p.y+p.ny*(7+q*19);shard(c,px,py,2.4+hash(j)*1.6,t*.8+j,P,Math.sin(q*Math.PI)*.66*I)}
+ }else if(kind==='metal'||kind==='ember'){
+  for(let j=0;j<20;j++){const q=fract(t*(.32+hash(j)*.18)+hash(j*4+seed)),side=j%2?1:-1,edge=side===1?w:0,px=edge+side*(5+q*20),py=h*.9-q*h*.73,alpha=Math.sin(q*Math.PI)*I;filament(c,[[px-side*3,py+7],[px,py],[px+side*2,py-3]],.7,P,.66*alpha,true);if(j%3===0)shard(c,px,py,2.4,t+j,P,alpha*.7)}
+ }else{
+  const fn=curve([w*.3,-2],[w*.68,-33+7*Math.sin(t)],[w+26,-9],[w+7,h*.6]);shadowBand(c,fn,16,P,t,.82*I);
+  const f2=curve([0,h*.28],[-25,h*.65],[-18,h+26],[w*.55,h+3]);shadowBand(c,f2,13,P,-t,.78*I);
+ }
+}
+function entityArc(c,fn,P,t,a,width=9){
+ // Neutral light and void travel as a paired, intertwined phenomenon.
+ const neutral={rgb:[85,90,119],light:[213,223,240],white:[250,252,255]};
+ silk(c,fn,width,P,a*.55,t);
+ const pts=track(fn,40);filament(c,pts,1.0,neutral,a*.78,true);
+ c.save();trace(c,pts,3.2);c.strokeStyle=alongGradient(c,pts,P,a*.48);c.lineWidth=2;c.stroke();c.restore();
+}
+function entitySignature(c,w,h,t,key,P,I){
+ const profile=statusProfiles[key]||statusProfiles.cyan,kind=profile.entity,seed=profile.seed;
+ if(kind==='charge'){
+  for(let j=0;j<3;j++){let f=s=>{let p=edgePoint(t*.15+j*.31+s*.12,w,h);return[p.x+p.nx*(7+5*Math.sin(s*35+t*3)),p.y+p.ny*(7+5*Math.sin(s*35+t*3))]};filament(c,track(f,30),1.0,P,.7*I,true)}
+ }else if(kind==='helix'||kind==='seed'||kind==='nebula'||kind==='tide'){
+  for(let j=0;j<3;j++){const phase=t*.55+j*1.6;let path;
+   if(kind==='helix')path=s=>[-5-10*Math.sin(s*13+phase),h*(.1+.78*s)];
+   else if(kind==='nebula')path=s=>[w*(.08+.84*s),-6-14*Math.sin(s*Math.PI)*(.6+.4*Math.sin(s*8+phase))];
+   else if(kind==='seed')path=s=>[w+4+11*Math.sin(s*9+phase),h*(.12+.76*s)];
+   else path=s=>[w*(.14+.72*s),h+6+12*Math.sin(s*7+phase)*Math.sin(Math.PI*s)];
+   entityArc(c,path,P,phase,.63*I,7+j)
+  }
+  if(kind==='seed')for(let j=0;j<8;j++){let p=edgePoint(hash(seed+j)+t*.03,w,h);leaf(c,p.x+p.nx*8,p.y+p.ny*8,t*.4+j,8+hash(j)*5,P,.55*I)}
+ }else if(kind==='binary'||kind==='eclipse'||kind==='cell'){
+  for(let j=0;j<(kind==='binary'?2:kind==='eclipse'?1:4);j++){let theta=t*(.24+j*.03)+j*TAU/(kind==='binary'?2:kind==='eclipse'?1:4);let f=elliptical(w,h,0,theta,.6,15+j*2,-.32+j*.2);filament(c,track(f,30),.85,P,.62*I,true);let [x,y]=f(.72);if(x<0||x>w||y<0||y>h){bloom(c,x,y,12,12,P.light,.30*I);c.fillStyle='rgba(5,5,13,.94)';c.beginPath();c.arc(x,y,kind==='cell'?3:kind==='eclipse'?8:5,0,TAU);c.fill();pulseRing(c,x,y,kind==='cell'?6:kind==='eclipse'?12:8,P,.7*I,t)}}
+ }else if(kind==='geometry'||kind==='seal'||kind==='prism'||kind==='fragment'){
+  for(let j=0;j<2;j++){let cx=j?w-3:3,cy=j?5:h-2;c.save();c.translate(cx,cy);c.rotate(t*.36*(j?1:-1));c.strokeStyle=rgba(P.light,.64*I);c.lineWidth=.8;let n=kind==='prism'?3:kind==='seal'?6:4;c.beginPath();for(let i=0;i<=n;i++){let a=i*TAU/n,px=Math.cos(a)*25,py=Math.sin(a)*22;i?c.lineTo(px,py):c.moveTo(px,py)}c.stroke();c.restore();pulseRing(c,cx,cy,30,P,.47*I,-t,true)}
+  for(let j=0;j<6;j++){let p=edgePoint(hash(seed+j*3)+t*.055,w,h);shard(c,p.x+p.nx*12,p.y+p.ny*12,2.6,t*.5+j,P,.65*I,1)}
+ }else if(kind==='petal'||kind==='pulse'){
+  for(let j=0;j<16;j++){let p=edgePoint(hash(seed+j*3)+t*.035,w,h),q=fract(t*.22+hash(j)),px=p.x+p.nx*(8+q*15),py=p.y+p.ny*(8+q*15);if(kind==='petal')leaf(c,px,py,t*.65+j,4+hash(j)*4,P,.48*I);else pulseRing(c,px,py,2+4*q,P,Math.sin(q*Math.PI)*.58*I,t)}
+ }
+}
+
+// Corruption is an invasive living process; the Entity is a paradoxical spatial phenomenon.
+const conceptualProfiles={
+ cyan:{corrupt:'Parasita elétrico',entity:'Campo de antimatéria',form:0,tint:[49,217,255],energy:1.1},
+ violet:{corrupt:'Simbiose abissal',entity:'Hélice extradimensional',form:1,tint:[172,100,251],energy:1.0},
+ amber:{corrupt:'Combustão impura',entity:'Horizonte binário',form:2,tint:[255,165,54],energy:.92},
+ green:{corrupt:'Raízes necróticas',entity:'Vida impossível',form:3,tint:[96,229,155],energy:.9},
+ rose:{corrupt:'Jardim de espinhos',entity:'Memória suspensa',form:4,tint:[247,109,164],energy:.86},
+ blue:{corrupt:'Maré de tinta',entity:'Maré gravitacional',form:5,tint:[85,153,255],energy:.94},
+ indigo:{corrupt:'Estrelas devoradas',entity:'Constelação invertida',form:6,tint:[134,138,255],energy:.97},
+ magenta:{corrupt:'Maldição fractal',entity:'Selo fora do espaço',form:7,tint:[240,100,231],energy:1.1},
+ crimson:{corrupt:'Veias do abismo',entity:'Contrapulso',form:8,tint:[248,66,94],energy:1.15},
+ copper:{corrupt:'Ferrugem viva',entity:'Matéria suspensa',form:9,tint:[247,139,78],energy:1.02},
+ gold:{corrupt:'Sol devorado',entity:'Eclipse sem origem',form:10,tint:[247,204,84],energy:.92},
+ lime:{corrupt:'Colônia parasitária',entity:'Célula paradoxal',form:11,tint:[180,240,81],energy:1.0},
+ teal:{corrupt:'Aurora contaminada',entity:'Névoa liminar',form:12,tint:[71,222,204],energy:.88},
+ silver:{corrupt:'Cristal infectado',entity:'Prisma do vazio',form:13,tint:[205,228,246],energy:1.03},
+};
+const cycle=(t,d,offset=0)=>fract(t/d+offset);
+const ease=x=>0.5-0.5*Math.cos(TAU*x);
+function pointAtEdge(s,w,h){return edgePoint(s,w,h)}
+function conceptPalette(key,status){
+ const a=conceptualProfiles[key]||conceptualProfiles.cyan,T=a.tint;
+ if(status==='corrompido')return {rgb:statusMix(T,[35,4,27],.52),light:statusMix(T,[236,184,199],.16),white:statusMix(T,[255,245,250],.44)};
+ return {rgb:statusMix(T,[82,91,139],.22),light:statusMix(T,[232,244,255],.48),white:[245,250,255]};
+}
+function paintInkRibbon(c,points,width,P,alpha=1,phase=0,bright=.6){
+ const l=[],r=[],n=points.length-1;
+ for(let i=0;i<=n;i++){
+  const s=i/n,p=points[i],a=points[Math.max(0,i-1)],b=points[Math.min(n,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
+  // Uneven biological ridges, with a narrow tip rather than a uniform stroke.
+  const taper=(.32+.68*Math.sin(s*Math.PI*.87))*Math.pow(1-s,.40);
+  const d=width*taper*(.76+.17*Math.sin(s*17+phase)+.07*Math.sin(s*41-phase));
+  l.push([p[0]-dy/len*d,p[1]+dx/len*d]);r.push([p[0]+dy/len*d*.68,p[1]-dx/len*d*.68]);
+ }
+ c.save();
+ c.beginPath();l.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));r.slice().reverse().forEach(p=>c.lineTo(...p));c.closePath();
+ const g=c.createLinearGradient(...points[0],...points.at(-1));
+ g.addColorStop(0,rgba([14,5,19],alpha*.82));g.addColorStop(.20,rgba(statusMix(P.rgb,[6,4,12],.45),alpha));g.addColorStop(.58,rgba(statusMix(P.rgb,[16,6,21],.28),alpha));g.addColorStop(.86,rgba(P.rgb,alpha*.83));g.addColorStop(1,rgba(P.rgb,0));
+ c.fillStyle=g;c.shadowColor=rgba(P.rgb,.75);c.shadowBlur=11;c.fill();c.shadowBlur=0;
+ // Iridescent light is trapped UNDER the membrane: thin moving capillaries.
+ filament(c,l,1.05,P,alpha*bright,true);filament(c,r,.6,P,alpha*bright*.48);
+ c.save();trace(c,points);c.strokeStyle=alongGradient(c,points,P,alpha*bright*.65);c.lineWidth=.75;c.stroke();c.restore();
+ c.restore();
+}
+function growTendril(c,root,normal,length,width,P,seed,t,progress,style=0){
+ const [ox,oy]=root,[nx,ny]=normal,tx=-ny,ty=nx,ph=t*.8+seed*.73;
+ const sway=5+(seed%3)*3,reach=length*progress;
+ const fn=s=>{
+  const f=s*progress,g=Math.sin(Math.PI*f);
+  // A root coils as it stretches, or fractures in angular waves for crystalline styles.
+  const curveSide=(sway*Math.sin(f*8.2+ph)+2.5*Math.sin(f*12-ph))*g;
+  const drift=(style===0||style===13?2.7*Math.sin(f*19+ph)*g:style===3?7*Math.sin(f*11+ph)*g:0);
+  return[ox+nx*(reach*s+3*Math.sin(f*11+ph)*g)+tx*(curveSide+drift),oy+ny*(reach*s+3*Math.sin(f*11+ph)*g)+ty*(curveSide+drift)]
+ };
+ const pts=track(fn,32);paintInkRibbon(c,pts,width,P,0.98,ph,.72);
+ for(let j=0;j<3;j++){
+  const anchor=.26+j*.2,phase=anchor/progress;if(phase>=.92)continue;
+  const pos=fn(phase),branchSide=(j%2?1:-1),p2=fn(Math.min(.99,phase+.06)),vx=p2[0]-pos[0],vy=p2[1]-pos[1],m=Math.hypot(vx,vy)||1;
+  const bx=vx/m,by=vy/m,perp=[-by*branchSide,bx*branchSide];
+  const a=clamp((progress-anchor)*1.7),len=(8+hash(seed+j)*12)*a;
+  const f=curve(pos,[pos[0]+bx*len*.35+perp[0]*len*.2,pos[1]+by*len*.35+perp[1]*len*.2],[pos[0]+perp[0]*len*.85+bx*len*.5,pos[1]+perp[1]*len*.85+by*len*.5],[pos[0]+perp[0]*len+bx*len*.8+Math.sin(ph+j)*2,pos[1]+perp[1]*len+by*len*.8]);
+  paintInkRibbon(c,track(f,16),width*.28,P,.8,ph+j,.54)
+ }
+ const tip=pts.at(-1);return tip
+}
+function corruptionEvent(c,w,h,t,key,P,I){
+ const a=conceptualProfiles[key],form=a.form,seed=statusProfiles[key].seed;
+ // Three outbreaks, out of sync: grow, rupture, recede, then restart at a new pace.
+ const anchors=[.13+hash(seed)*.08,.42+hash(seed+9)*.11,.74+hash(seed+19)*.11];
+ for(let j=0;j<3;j++){
+  const phase=cycle(t,4.6+hash(seed+j*2)*1.9,hash(seed+j*19)),strength=.40+.60*Math.pow(Math.sin(Math.PI*phase),.95),p=pointAtEdge(anchors[j],w,h),edge=[p.x,p.y];
+  const dir=[p.nx,p.ny];bloom(c,p.x,p.y,35+strength*16,35+strength*16,P.rgb,.35*I);
+  const n=2+(form===3||form===8||form===11?1:0);
+  for(let k=0;k<n;k++){
+   const off=(k-(n-1)/2)*(8+4*strength),tx=-p.ny,ty=p.nx,root=[edge[0]+tx*off,edge[1]+ty*off];
+   const length=(23+hash(seed+j*7+k)*19)*a.energy,tip=growTendril(c,root,dir,length,7.3+hash(seed+k)*3.8,P,seed+j*9+k,t,strength,form);
+   if(strength>.64){
+    // Deteriorated pieces drift from the tip and dissolve instead of producing a flash.
+    for(let m=0;m<2;m++){const q=cycle(t,1.2+hash(seed+m)*.7,hash(seed+j*5+k+m)),px=tip[0]+p.nx*q*12+tx*Math.sin(t+m*2)*q*12,py=tip[1]+p.ny*q*12+ty*Math.sin(t+m*2)*q*12;
+     shard(c,px,py,1.5+hash(seed+m)*2.7,t*.5+m,P,Math.sin(Math.PI*q)*.66*I,form===13?1:0)}
+   }
+  }
+ }
+ // Longer waves of tar connect the outbreaks, but never close into a frame.
+ const f=curve([w*.32,-3],[w*.67,-18-8*Math.sin(t*.8)],[w+19,-10],[w+4,h*.44]);
+ const f2=curve([0,h*.31],[-23,h*.6],[-17,h+22],[w*.51,h+1]);
+ paintInkRibbon(c,track(f),10+4*ease(cycle(t,5.1,seed*.03)),P,.91,t+seed*.1,.68);
+ paintInkRibbon(c,track(f2),9+2*Math.sin(t*.7),P,.82,-t,.59);
+ // Use the color-specific corruption signatures from V1 as an additional layer, not the foundation.
+ c.save();c.globalAlpha=.60;corruptSignature(c,w,h,t,key,P,I);c.restore()
+ // Dark residue leaks out and is reabsorbed near the roots.
+ for(let j=0;j<24;j++){
+  const q=cycle(t,2.4+hash(seed+j)*2.1,hash(j*11+seed)),p=pointAtEdge(hash(seed+j*9)+.04*q,w,h),d=4+Math.pow(q,.65)*19,x=p.x+p.nx*d+Math.sin(t*.7+j)*4,y=p.y+p.ny*d+Math.cos(t*.75+j)*4;
+  const a0=Math.sin(Math.PI*q)*I;if(j%3===0)shard(c,x,y,1.4+hash(j)*2.3,t*.6+j,P,a0*.72,form===6||form===13?1:0);else star(c,x,y,.45+hash(j)*.8,P,a0*.5)
+ }
+}
+function paintCorruptedConcept(c,w,h,pad,t,key,I=1){
+ if(!conceptualProfiles[key])key='cyan';const P=conceptPalette(key,'corrompido');
+ c.save();c.translate(pad,pad);
+ bloom(c,0,h*.68,65,105,P.rgb,.28*I);bloom(c,w,h*.22,64,86,P.rgb,.31*I);
+ corruptionEvent(c,w,h,t,key,P,I);
+ c.restore();
+}
+function riftShape(c,x,y,r,phase,P,alpha,form){
+ const neutral={rgb:[104,118,143],light:[223,233,248],white:[250,253,255]};
+ c.save();c.translate(x,y);c.rotate(phase*.13);
+ // A lens bends the surrounding light, forming a black interior and an incomplete luminous edge.
+ bloom(c,0,0,r*2.3,r*2.1,P.rgb,.39*alpha);bloom(c,0,0,r*1.7,r*1.4,neutral.light,.20*alpha);
+ const pts=[];for(let i=0;i<=52;i++){const a=i/52*TAU;let v=1+.13*Math.sin(a*3+phase*.6)+.08*Math.sin(a*5-phase*.45);if(form===13||form===7)v*=.92+.08*Math.cos(a*6+phase);pts.push([Math.cos(a)*r*v,Math.sin(a)*r*v*(.60+.16*Math.cos(phase*.44))]);}
+ c.beginPath();pts.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.closePath();c.fillStyle='rgba(3,6,15,.96)';c.fill();
+ for(let i=0;i<3;i++){
+  const f=(phase*.11+i*.33)%1,start=Math.floor(fract(f)*42),arc=pts.slice(start,Math.min(start+15,pts.length));
+  if(arc.length>1)filament(c,arc,i===0?1.5:.8,i===1?P:neutral,alpha*(i===0?.9:.66),true)
+ }
+ c.save();c.globalAlpha=alpha*.78;c.strokeStyle=rgba(P.light,.62);c.lineWidth=.65;
+ c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0]*1.1,p[1]*1.1):c.moveTo(p[0]*1.1,p[1]*1.1));c.stroke();c.restore();
+ // Horizon appears to be folded through itself.
+ const line=curve([-r*1.3,r*.17],[-r*.38,-r*.92],[r*.36,r*.84],[r*1.34,-r*.17]);filament(c,track(line,28),.75,neutral,alpha*.78,true);
+ c.restore();
+}
+function dimensionalBeam(c,path,P,t,alpha,width){
+ // The streams alternate foreground/background phases along the same folded route.
+ const N=44,p=track(path,N),neutral={rgb:[90,103,136],light:[212,232,249],white:[250,253,255]};
+ for(let layer=0;layer<2;layer++){
+  const pts=p.map((v,i)=>{const a=p[Math.max(0,i-1)],b=p[Math.min(N,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1,
+   s=i/N,offset=Math.sin(s*TAU*1.28+t*.95+layer*Math.PI)*width*.72*Math.sin(Math.PI*s);
+   return[v[0]-dy/l*offset,v[1]+dx/l*offset]});
+  const palette=layer?P:neutral;silk(c,s=>pts[Math.min(N,Math.round(s*N))],width*.48,palette,alpha*.27,t+layer);filament(c,pts,layer?1.05:1.2,palette,alpha*.73,true);
+ }
+}
+function entityGeometry(c,w,h,t,key,P,I){
+ const prof=conceptualProfiles[key],seed=statusProfiles[key].seed,form=prof.form;
+ const ph=t*.64+seed*.035,strength=.70+.30*ease(cycle(t,5.7,hash(seed)));
+ // The rift mouths migrate along opposite corners, instead of orbiting like divine halos.
+ const a=pointAtEdge(.10+.08*Math.sin(ph*.46),w,h),b=pointAtEdge(.62+.08*Math.cos(ph*.43),w,h);
+ const ca=[a.x+a.nx*13,a.y+a.ny*13],cb=[b.x+b.nx*13,b.y+b.ny*13];
+ const r1=(12.5+6.4*ease(cycle(t,5.7,hash(seed))))*(form===10?1.18:1);
+ const r2=(10.7+4.8*ease(cycle(t,4.8,hash(seed+8))));
+ riftShape(c,...ca,r1,ph,P,.96*I,form);riftShape(c,...cb,r2,-ph*.85,P,.88*I,form);
+ for(let j=0;j<2;j++){const center=j?cb:ca,r=j?r2:r1;
+  for(let k=0;k<2;k++){const u=cycle(t,2.7,hash(seed+j)+k*.5),rr=r+5+u*12;
+   c.save();c.translate(...center);c.rotate(ph*.17*(j?1:-1));c.strokeStyle=rgba(P.light,Math.sin(Math.PI*u)*.44*I);c.lineWidth=.65;c.beginPath();c.ellipse(0,0,rr,rr*.59,.12,u*TAU+k, u*TAU+k+Math.PI*.90);c.stroke();c.restore()
+  }
+ }
+ // Two paths pull in opposite directions, bending and crossing at the portals.
+ const path1=curve([w*.21,h+4],[-29,h+16],[-27,h*.43+10*Math.sin(ph)],[w*.13,-4]);
+ const path2=curve([w*.38,-5],[w*.83,-35+8*Math.sin(ph)],[w+33,-8],[w+5,h*.71]);
+ dimensionalBeam(c,path1,P,ph,.69*I,10*strength);
+ dimensionalBeam(c,path2,P,-ph+.7,.78*I,11*strength);
+ const lower=curve([w*.80,h+5],[w*.62,h+25],[-16,h*.93],[-3,h*.55]);
+ dimensionalBeam(c,lower,P,ph*.6,.30*I,7);
+ // Unique accent-dependent geometry, law of motion or celestial structure.
+ c.save();c.globalAlpha=.65;entitySignature(c,w,h,t,key,P,I);c.restore();
+ // Grain of reality flows into one rift and reappears at the other; motion reverses slowly.
+ for(let j=0;j<20;j++){
+  const q=cycle(t,2.6+hash(seed+j)*2,hash(seed+j*3)),target=j%2?ca:cb,p=pointAtEdge(hash(seed+j*7),w,h);
+  const start=[p.x+p.nx*18,p.y+p.ny*18],s=q*q,arc=Math.sin(q*Math.PI)*8;
+  const x=start[0]+(target[0]-start[0])*s+p.nx*arc,y=start[1]+(target[1]-start[1])*s+p.ny*arc;
+  // A particle that passes behind the card is revealed only at its boundary.
+  if(x>0&&x<w&&y>0&&y<h)continue;const opacity=Math.sin(q*Math.PI)*I;
+  if(j%5===0)shard(c,x,y,2.2+hash(j)*2.0,t*.45+j,P,opacity*.74,1);
+  else star(c,x,y,.65+hash(j)*1.2,P,opacity*.78,j%7===0?1:0);
+ }
+}
+function paintEntityConcept(c,w,h,pad,t,key,I=1){
+ if(!conceptualProfiles[key])key='cyan';const P=conceptPalette(key,'entidade');
+ c.save();c.translate(pad,pad);bloom(c,w*.82,-3,85,46,P.rgb,.2*I);bloom(c,0,h*.75,57,95,[95,108,145],.23*I);
+ entityGeometry(c,w,h,t,key,P,I);c.restore()
+}
+function paintConceptInner(c,w,h,t,key,status,I=1){
+ if(!conceptualProfiles[key])key='cyan';const P=conceptPalette(key,status),seed=statusProfiles[key].seed;
+ c.save();c.beginPath();c.rect(0,0,w,h);c.clip();
+ if(status==='corrompido'){
+  bloom(c,w*.97,2,w*.60,132,[46,12,34],.43*I);bloom(c,0,h-2,92,72,P.rgb,.22*I);
+  // Actual invasion, visible only at the unused corners, not on the card's text.
+  // A slow, organic invasion travels beneath the foreground, toward the empty header/body.
+  for(let j=0;j<3;j++){const q=.40+.60*ease(cycle(t,5.4+j*.55,hash(seed+j))),root=[w-3-j*8,0],dir=[-.24-j*.24,1];growTendril(c,root,dir,29+j*9,5.0+j*.5,P,seed+j,t,q,conceptualProfiles[key].form)}
+  for(let j=0;j<2;j++){const q=.26+.74*ease(cycle(t,5.9+j*.63,hash(seed+j+8))),root=[w,h*.63+j*15],dir=[-1,-.19+j*.37];growTendril(c,root,dir,33+j*8,6.2,P,seed+j+15,t,q,conceptualProfiles[key].form)}
+  const f=curve([1,h*.83],[7,h*.87],[3,h*.94],[35,h+3]);paintInkRibbon(c,track(f,20),9,P,.72,t,.44)
+ }else{
+  bloom(c,w*.96,0,w*.57,126,P.rgb,.15*I);bloom(c,0,h,95,76,[129,148,198],.13*I);
+  const ph=t*.49+seed*.1,f=curve([w*.64,-4],[w*.79,5],[w+4,13+6*Math.sin(ph)],[w+4,43]);dimensionalBeam(c,f,P,ph,.22*I,6.2);
+  // A dimensional ripple refracts the empty corner from within the card.
+  const rr=12+5*ease(cycle(t,5,hash(seed)));riftShape(c,w-5,5,rr,ph,P,.31*I,conceptualProfiles[key].form);
+  for(let j=0;j<2;j++){const q=cycle(t,3.2,hash(seed)+j*.5),r=13+q*34;c.save();c.translate(w-4,4);c.rotate(ph*.2);c.strokeStyle=rgba(P.light,Math.sin(q*Math.PI)*.18*I);c.lineWidth=.7;c.beginPath();c.ellipse(0,0,r,r*.64,.2,.9,Math.PI*1.85);c.stroke();c.restore()}
+  const f2=curve([w+2,h*.69],[w-28,h*.81],[w-12,h+4],[w*.73,h+2]);dimensionalBeam(c,f2,P,-ph,.26*I,7)
+ }
+ c.restore()
+}
 export const divineAuraAccents = Object.freeze(Object.keys(recipes));
+export const specialAuraAccents = Object.freeze(Object.keys(conceptualProfiles));
+
+/** Keep the original divine recipes unchanged; the new statuses use their approved V2 behavior. */
+export function paintNpcOuter(ctx,width,height,pad,time,theme,status,intensity=1){
+ if(status==="corrompido")paintCorruptedConcept(ctx,width,height,pad,time,theme,intensity);
+ else if(status==="entidade")paintEntityConcept(ctx,width,height,pad,time,theme,intensity);
+ else if(status==="divindade")paintOuter(ctx,width,height,pad,time,theme,intensity);
+}
+export function paintNpcInner(ctx,width,height,time,theme,status,intensity=1){
+ if(status==="corrompido"||status==="entidade")paintConceptInner(ctx,width,height,time,theme,status,intensity);
+ else if(status==="divindade")paintInner(ctx,width,height,time,theme,intensity);
+}
 export { paintOuter, paintInner };

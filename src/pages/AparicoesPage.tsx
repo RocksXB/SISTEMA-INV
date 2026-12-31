@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from "react";
-import { ChevronLeft, ChevronRight, CircleMinus, Folder, FolderPlus, LayoutGrid, LockKeyhole, Search, Sparkles, UserPlus } from "lucide-react";
+import { Biohazard, Orbit, ChevronLeft, ChevronRight, CircleMinus, Folder, FolderPlus, LayoutGrid, LockKeyhole, Search, Sparkles, UserPlus } from "lucide-react";
 import { NpcGmNotes } from "../features/aparicoes/NpcGmNotes";
 import { useSearchParams } from "react-router-dom";
 import { Empty, ErrorState, Loading, Modal, Panel } from "../components/Ui";
@@ -7,10 +7,10 @@ import { CatalogOrder } from "../components/CatalogOrder";
 import { compareCatalogEntries, type CatalogSort } from "../utils/catalogSort";
 import { isNpcAccent, npcAccents } from "../config/npcAccents";
 import { DivineAura } from "../features/aparicoes/DivineAura";
-import { divineAuraAccent } from "../features/aparicoes/divineAuraAccent";
+import { npcAuraAccent } from "../features/aparicoes/divineAuraAccent";
 import { useAuth } from "../features/auth/AuthContext";
 import { NpcEditor } from "../features/aparicoes/NpcEditor";
-import { isDivineTopic, npcCardStatus } from "../features/aparicoes/npcStatus";
+import { isAnimatedNpcStatus, isDivineTopic, npcCardStatus } from "../features/aparicoes/npcStatus";
 import { parseCampaignDate } from "../features/calendar/campaignDates";
 import { birthdayLabel, isAgeField, isBirthdayField, npcAgeLabel, npcBirthday } from "../features/calendar/npcBirthdays";
 import { useCampaignDate } from "../features/calendar/useCampaignDate";
@@ -41,7 +41,7 @@ function NpcCard({ npc, topic, campaignDate, onEdit, onNotes }: { npc: Npc; topi
   const [imageFailed, setImageFailed] = useState(false);
   const status = npcCardStatus(npc.fields, topic);
   const accent = isNpcAccent(npc.accent) ? npc.accent : "cyan";
-  const auraAccent = divineAuraAccent(status, accent);
+  const auraAccent = npcAuraAccent(status, accent);
   const date = parseCampaignDate(campaignDate);
   const age = date && npcAgeLabel(npc, date);
   const birth = npcBirthday(npc.fields);
@@ -65,7 +65,7 @@ function NpcCard({ npc, topic, campaignDate, onEdit, onNotes }: { npc: Npc; topi
   return (
     <article className="npc-card" data-status={status} data-aura={auraAccent}
       style={{ "--npc-accent": npcAccents[accent][1] } as CSSProperties}>
-      {auraAccent && <DivineAura accent={auraAccent} />}
+      {auraAccent && isAnimatedNpcStatus(status) && <DivineAura accent={auraAccent} status={status} />}
       <header className="npc-card-head">
         <div className="npc-portrait">
           <span aria-hidden="true">{npc.name.split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase()}</span>
@@ -76,6 +76,8 @@ function NpcCard({ npc, topic, campaignDate, onEdit, onNotes }: { npc: Npc; topi
           <h3>{npc.name}</h3>
           {status === "morto" && <span className="npc-status"><CircleMinus aria-hidden="true" /> Morto</span>}
           {status === "divindade" && <span className="npc-status"><Sparkles aria-hidden="true" /> Divindade</span>}
+          {status === "corrompido" && <span className="npc-status"><Biohazard aria-hidden="true" /> Corrompido</span>}
+          {status === "entidade" && <span className="npc-status"><Orbit aria-hidden="true" /> Entidade</span>}
           {role && <p className="npc-role">{role[1].replace(/^Agente:\s*$/i, "Agente")}</p>}
           {type && <p className="npc-type">{type[1]}</p>}
         </div>
