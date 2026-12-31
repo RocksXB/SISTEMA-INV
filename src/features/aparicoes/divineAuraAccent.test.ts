@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { npcAccents } from "../../config/npcAccents";
 import { npcAuraAccent } from "./divineAuraAccent";
-import { divineAuraAccents, specialAuraAccents, paintNpcOuter, paintNpcInner, paintOuter, paintInner } from "./divineAuraEngine.js";
+import { divineAuraAccents, specialAuraAccents, entityAuraAccents, paintNpcOuter, paintNpcInner, paintOuter, paintInner } from "./divineAuraEngine.js";
 import { isAnimatedNpcStatus, npcCardStatus, type AnimatedNpcStatus } from "./npcStatus";
 
 const statuses = ["divindade", "corrompido", "entidade"] as const;
@@ -33,6 +33,7 @@ describe("auras visuais dos status", () => {
     const colors = Object.keys(npcAccents).sort();
     expect([...divineAuraAccents].sort()).toEqual(colors);
     expect([...specialAuraAccents].sort()).toEqual(colors);
+    expect([...entityAuraAccents].sort()).toEqual(colors);
     expect(new Set(specialAuraAccents).size).toBe(colors.length);
   });
 
@@ -65,6 +66,19 @@ describe("auras visuais dos status", () => {
         expect(trace.length).toBeGreaterThan(20);
       }
     }
+  });
+
+  it("anima todas as 14 cores de Entidade com trajetórias distintas e movimento contínuo", () => {
+    const recipes = new Set<string>();
+    for (const accent of entityAuraAccents) {
+      const first = recordedCanvas();
+      const later = recordedCanvas();
+      paintNpcOuter(first.ctx, 320, 254, 42, 0.7, accent, "entidade");
+      paintNpcOuter(later.ctx, 320, 254, 42, 2.9, accent, "entidade");
+      expect(later.trace).not.toEqual(first.trace);
+      recipes.add(JSON.stringify(first.trace));
+    }
+    expect(recipes.size).toBe(entityAuraAccents.length);
   });
 
   it("mantém a família divina original e diferencia comportamento dos novos status", () => {
