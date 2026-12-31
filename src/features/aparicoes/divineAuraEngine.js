@@ -331,20 +331,20 @@ function paintInner(c,w,h,t,theme,I=1){
 // Two independent families. Each accent changes the shape language, not just the pigment.
 const statusMix=(a,b,k)=>a.map((x,i)=>Math.round(x+(b[i]-x)*k));
 const statusProfiles={
- cyan:{seed:11,fracture:0.82,turn:0.5,kind:'electric',entity:'charge'},
- violet:{seed:21,fracture:0.42,turn:1.2,kind:'tendril',entity:'helix'},
- amber:{seed:34,fracture:0.65,turn:1.5,kind:'ember',entity:'binary'},
- green:{seed:47,fracture:0.52,turn:1.0,kind:'thorn',entity:'seed'},
- rose:{seed:58,fracture:0.35,turn:0.75,kind:'petal',entity:'petal'},
- blue:{seed:63,fracture:0.47,turn:0.85,kind:'ink',entity:'tide'},
- indigo:{seed:72,fracture:0.58,turn:1.35,kind:'constellation',entity:'geometry'},
- magenta:{seed:83,fracture:0.7,turn:1.65,kind:'rune',entity:'seal'},
- crimson:{seed:94,fracture:0.75,turn:1.15,kind:'vein',entity:'pulse'},
- copper:{seed:109,fracture:0.81,turn:0.95,kind:'metal',entity:'fragment'},
- gold:{seed:121,fracture:0.39,turn:1.3,kind:'eclipse',entity:'eclipse'},
- lime:{seed:136,fracture:0.43,turn:0.7,kind:'spore',entity:'cell'},
- teal:{seed:149,fracture:0.48,turn:1.6,kind:'mist',entity:'nebula'},
- silver:{seed:157,fracture:0.88,turn:0.65,kind:'ice',entity:'prism'}
+ cyan:{seed:11,fracture:0.82,turn:0.5,kind:'electric'},
+ violet:{seed:21,fracture:0.42,turn:1.2,kind:'tendril'},
+ amber:{seed:34,fracture:0.65,turn:1.5,kind:'ember'},
+ green:{seed:47,fracture:0.52,turn:1.0,kind:'thorn'},
+ rose:{seed:58,fracture:0.35,turn:0.75,kind:'petal'},
+ blue:{seed:63,fracture:0.47,turn:0.85,kind:'ink'},
+ indigo:{seed:72,fracture:0.58,turn:1.35,kind:'constellation'},
+ magenta:{seed:83,fracture:0.7,turn:1.65,kind:'rune'},
+ crimson:{seed:94,fracture:0.75,turn:1.15,kind:'vein'},
+ copper:{seed:109,fracture:0.81,turn:0.95,kind:'metal'},
+ gold:{seed:121,fracture:0.39,turn:1.3,kind:'eclipse'},
+ lime:{seed:136,fracture:0.43,turn:0.7,kind:'spore'},
+ teal:{seed:149,fracture:0.48,turn:1.6,kind:'mist'},
+ silver:{seed:157,fracture:0.88,turn:0.65,kind:'ice'}
 };
 function shadowBand(c,fn,width,P,t,alpha=.9){
  const pts=track(fn,38),left=[],right=[];
@@ -410,60 +410,29 @@ function corruptSignature(c,w,h,t,key,P,I){
   const f2=curve([0,h*.28],[-25,h*.65],[-18,h+26],[w*.55,h+3]);shadowBand(c,f2,13,P,-t,.78*I);
  }
 }
-function entityArc(c,fn,P,t,a,width=9){
- // Neutral light and void travel as a paired, intertwined phenomenon.
- const neutral={rgb:[85,90,119],light:[213,223,240],white:[250,252,255]};
- silk(c,fn,width,P,a*.55,t);
- const pts=track(fn,40);filament(c,pts,1.0,neutral,a*.78,true);
- c.save();trace(c,pts,3.2);c.strokeStyle=alongGradient(c,pts,P,a*.48);c.lineWidth=2;c.stroke();c.restore();
-}
-function entitySignature(c,w,h,t,key,P,I){
- const profile=statusProfiles[key]||statusProfiles.cyan,kind=profile.entity,seed=profile.seed;
- if(kind==='charge'){
-  for(let j=0;j<3;j++){let f=s=>{let p=edgePoint(t*.15+j*.31+s*.12,w,h);return[p.x+p.nx*(7+5*Math.sin(s*35+t*3)),p.y+p.ny*(7+5*Math.sin(s*35+t*3))]};filament(c,track(f,30),1.0,P,.7*I,true)}
- }else if(kind==='helix'||kind==='seed'||kind==='nebula'||kind==='tide'){
-  for(let j=0;j<3;j++){const phase=t*.55+j*1.6;let path;
-   if(kind==='helix')path=s=>[-5-10*Math.sin(s*13+phase),h*(.1+.78*s)];
-   else if(kind==='nebula')path=s=>[w*(.08+.84*s),-6-14*Math.sin(s*Math.PI)*(.6+.4*Math.sin(s*8+phase))];
-   else if(kind==='seed')path=s=>[w+4+11*Math.sin(s*9+phase),h*(.12+.76*s)];
-   else path=s=>[w*(.14+.72*s),h+6+12*Math.sin(s*7+phase)*Math.sin(Math.PI*s)];
-   entityArc(c,path,P,phase,.63*I,7+j)
-  }
-  if(kind==='seed')for(let j=0;j<8;j++){let p=edgePoint(hash(seed+j)+t*.03,w,h);leaf(c,p.x+p.nx*8,p.y+p.ny*8,t*.4+j,8+hash(j)*5,P,.55*I)}
- }else if(kind==='binary'||kind==='eclipse'||kind==='cell'){
-  for(let j=0;j<(kind==='binary'?2:kind==='eclipse'?1:4);j++){let theta=t*(.24+j*.03)+j*TAU/(kind==='binary'?2:kind==='eclipse'?1:4);let f=elliptical(w,h,0,theta,.6,15+j*2,-.32+j*.2);filament(c,track(f,30),.85,P,.62*I,true);let [x,y]=f(.72);if(x<0||x>w||y<0||y>h){bloom(c,x,y,12,12,P.light,.30*I);c.fillStyle='rgba(5,5,13,.94)';c.beginPath();c.arc(x,y,kind==='cell'?3:kind==='eclipse'?8:5,0,TAU);c.fill();pulseRing(c,x,y,kind==='cell'?6:kind==='eclipse'?12:8,P,.7*I,t)}}
- }else if(kind==='geometry'||kind==='seal'||kind==='prism'||kind==='fragment'){
-  for(let j=0;j<2;j++){let cx=j?w-3:3,cy=j?5:h-2;c.save();c.translate(cx,cy);c.rotate(t*.36*(j?1:-1));c.strokeStyle=rgba(P.light,.64*I);c.lineWidth=.8;let n=kind==='prism'?3:kind==='seal'?6:4;c.beginPath();for(let i=0;i<=n;i++){let a=i*TAU/n,px=Math.cos(a)*25,py=Math.sin(a)*22;i?c.lineTo(px,py):c.moveTo(px,py)}c.stroke();c.restore();pulseRing(c,cx,cy,30,P,.47*I,-t,true)}
-  for(let j=0;j<6;j++){let p=edgePoint(hash(seed+j*3)+t*.055,w,h);shard(c,p.x+p.nx*12,p.y+p.ny*12,2.6,t*.5+j,P,.65*I,1)}
- }else if(kind==='petal'||kind==='pulse'){
-  for(let j=0;j<16;j++){let p=edgePoint(hash(seed+j*3)+t*.035,w,h),q=fract(t*.22+hash(j)),px=p.x+p.nx*(8+q*15),py=p.y+p.ny*(8+q*15);if(kind==='petal')leaf(c,px,py,t*.65+j,4+hash(j)*4,P,.48*I);else pulseRing(c,px,py,2+4*q,P,Math.sin(q*Math.PI)*.58*I,t)}
- }
-}
-
-// Corruption is an invasive living process; the Entity is a paradoxical spatial phenomenon.
+// Corruption is an invasive living process.
 const conceptualProfiles={
- cyan:{corrupt:'Parasita elétrico',entity:'Campo de antimatéria',form:0,tint:[49,217,255],energy:1.1},
- violet:{corrupt:'Simbiose abissal',entity:'Hélice extradimensional',form:1,tint:[172,100,251],energy:1.0},
- amber:{corrupt:'Combustão impura',entity:'Horizonte binário',form:2,tint:[255,165,54],energy:.92},
- green:{corrupt:'Raízes necróticas',entity:'Vida impossível',form:3,tint:[96,229,155],energy:.9},
- rose:{corrupt:'Jardim de espinhos',entity:'Memória suspensa',form:4,tint:[247,109,164],energy:.86},
- blue:{corrupt:'Maré de tinta',entity:'Maré gravitacional',form:5,tint:[85,153,255],energy:.94},
- indigo:{corrupt:'Estrelas devoradas',entity:'Constelação invertida',form:6,tint:[134,138,255],energy:.97},
- magenta:{corrupt:'Maldição fractal',entity:'Selo fora do espaço',form:7,tint:[240,100,231],energy:1.1},
- crimson:{corrupt:'Veias do abismo',entity:'Contrapulso',form:8,tint:[248,66,94],energy:1.15},
- copper:{corrupt:'Ferrugem viva',entity:'Matéria suspensa',form:9,tint:[247,139,78],energy:1.02},
- gold:{corrupt:'Sol devorado',entity:'Eclipse sem origem',form:10,tint:[247,204,84],energy:.92},
- lime:{corrupt:'Colônia parasitária',entity:'Célula paradoxal',form:11,tint:[180,240,81],energy:1.0},
- teal:{corrupt:'Aurora contaminada',entity:'Névoa liminar',form:12,tint:[71,222,204],energy:.88},
- silver:{corrupt:'Cristal infectado',entity:'Prisma do vazio',form:13,tint:[205,228,246],energy:1.03},
+ cyan:{corrupt:'Parasita elétrico',form:0,tint:[49,217,255],energy:1.1},
+ violet:{corrupt:'Simbiose abissal',form:1,tint:[172,100,251],energy:1.0},
+ amber:{corrupt:'Combustão impura',form:2,tint:[255,165,54],energy:.92},
+ green:{corrupt:'Raízes necróticas',form:3,tint:[96,229,155],energy:.9},
+ rose:{corrupt:'Jardim de espinhos',form:4,tint:[247,109,164],energy:.86},
+ blue:{corrupt:'Maré de tinta',form:5,tint:[85,153,255],energy:.94},
+ indigo:{corrupt:'Estrelas devoradas',form:6,tint:[134,138,255],energy:.97},
+ magenta:{corrupt:'Maldição fractal',form:7,tint:[240,100,231],energy:1.1},
+ crimson:{corrupt:'Veias do abismo',form:8,tint:[248,66,94],energy:1.15},
+ copper:{corrupt:'Ferrugem viva',form:9,tint:[247,139,78],energy:1.02},
+ gold:{corrupt:'Sol devorado',form:10,tint:[247,204,84],energy:.92},
+ lime:{corrupt:'Colônia parasitária',form:11,tint:[180,240,81],energy:1.0},
+ teal:{corrupt:'Aurora contaminada',form:12,tint:[71,222,204],energy:.88},
+ silver:{corrupt:'Cristal infectado',form:13,tint:[205,228,246],energy:1.03},
 };
 const cycle=(t,d,offset=0)=>fract(t/d+offset);
 const ease=x=>0.5-0.5*Math.cos(TAU*x);
 function pointAtEdge(s,w,h){return edgePoint(s,w,h)}
-function conceptPalette(key,status){
+function conceptPalette(key){
  const a=conceptualProfiles[key]||conceptualProfiles.cyan,T=a.tint;
- if(status==='corrompido')return {rgb:statusMix(T,[35,4,27],.52),light:statusMix(T,[236,184,199],.16),white:statusMix(T,[255,245,250],.44)};
- return {rgb:statusMix(T,[82,91,139],.22),light:statusMix(T,[232,244,255],.48),white:[245,250,255]};
+ return {rgb:statusMix(T,[35,4,27],.52),light:statusMix(T,[236,184,199],.16),white:statusMix(T,[255,245,250],.44)};
 }
 function paintInkRibbon(c,points,width,P,alpha=1,phase=0,bright=.6){
  const l=[],r=[],n=points.length-1;
@@ -537,109 +506,252 @@ function corruptionEvent(c,w,h,t,key,P,I){
  }
 }
 function paintCorruptedConcept(c,w,h,pad,t,key,I=1){
- if(!conceptualProfiles[key])key='cyan';const P=conceptPalette(key,'corrompido');
+ if(!conceptualProfiles[key])key='cyan';const P=conceptPalette(key);
  c.save();c.translate(pad,pad);
  bloom(c,0,h*.68,65,105,P.rgb,.28*I);bloom(c,w,h*.22,64,86,P.rgb,.31*I);
  corruptionEvent(c,w,h,t,key,P,I);
  c.restore();
 }
-function riftShape(c,x,y,r,phase,P,alpha,form){
- const neutral={rgb:[104,118,143],light:[223,233,248],white:[250,253,255]};
- c.save();c.translate(x,y);c.rotate(phase*.13);
- // A lens bends the surrounding light, forming a black interior and an incomplete luminous edge.
- bloom(c,0,0,r*2.3,r*2.1,P.rgb,.39*alpha);bloom(c,0,0,r*1.7,r*1.4,neutral.light,.20*alpha);
- const pts=[];for(let i=0;i<=52;i++){const a=i/52*TAU;let v=1+.13*Math.sin(a*3+phase*.6)+.08*Math.sin(a*5-phase*.45);if(form===13||form===7)v*=.92+.08*Math.cos(a*6+phase);pts.push([Math.cos(a)*r*v,Math.sin(a)*r*v*(.60+.16*Math.cos(phase*.44))]);}
- c.beginPath();pts.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.closePath();c.fillStyle='rgba(3,6,15,.96)';c.fill();
- for(let i=0;i<3;i++){
-  const f=(phase*.11+i*.33)%1,start=Math.floor(fract(f)*42),arc=pts.slice(start,Math.min(start+15,pts.length));
-  if(arc.length>1)filament(c,arc,i===0?1.5:.8,i===1?P:neutral,alpha*(i===0?.9:.66),true)
- }
- c.save();c.globalAlpha=alpha*.78;c.strokeStyle=rgba(P.light,.62);c.lineWidth=.65;
- c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0]*1.1,p[1]*1.1):c.moveTo(p[0]*1.1,p[1]*1.1));c.stroke();c.restore();
- // Horizon appears to be folded through itself.
- const line=curve([-r*1.3,r*.17],[-r*.38,-r*.92],[r*.36,r*.84],[r*1.34,-r*.17]);filament(c,track(line,28),.75,neutral,alpha*.78,true);
- c.restore();
-}
-function dimensionalBeam(c,path,P,t,alpha,width){
- // The streams alternate foreground/background phases along the same folded route.
- const N=44,p=track(path,N),neutral={rgb:[90,103,136],light:[212,232,249],white:[250,253,255]};
- for(let layer=0;layer<2;layer++){
-  const pts=p.map((v,i)=>{const a=p[Math.max(0,i-1)],b=p[Math.min(N,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1,
-   s=i/N,offset=Math.sin(s*TAU*1.28+t*.95+layer*Math.PI)*width*.72*Math.sin(Math.PI*s);
-   return[v[0]-dy/l*offset,v[1]+dx/l*offset]});
-  const palette=layer?P:neutral;silk(c,s=>pts[Math.min(N,Math.round(s*N))],width*.48,palette,alpha*.27,t+layer);filament(c,pts,layer?1.05:1.2,palette,alpha*.73,true);
- }
-}
-function entityGeometry(c,w,h,t,key,P,I){
- const prof=conceptualProfiles[key],seed=statusProfiles[key].seed,form=prof.form;
- const ph=t*.64+seed*.035,strength=.70+.30*ease(cycle(t,5.7,hash(seed)));
- // The rift mouths migrate along opposite corners, instead of orbiting like divine halos.
- const a=pointAtEdge(.10+.08*Math.sin(ph*.46),w,h),b=pointAtEdge(.62+.08*Math.cos(ph*.43),w,h);
- const ca=[a.x+a.nx*13,a.y+a.ny*13],cb=[b.x+b.nx*13,b.y+b.ny*13];
- const r1=(12.5+6.4*ease(cycle(t,5.7,hash(seed))))*(form===10?1.18:1);
- const r2=(10.7+4.8*ease(cycle(t,4.8,hash(seed+8))));
- riftShape(c,...ca,r1,ph,P,.96*I,form);riftShape(c,...cb,r2,-ph*.85,P,.88*I,form);
- for(let j=0;j<2;j++){const center=j?cb:ca,r=j?r2:r1;
-  for(let k=0;k<2;k++){const u=cycle(t,2.7,hash(seed+j)+k*.5),rr=r+5+u*12;
-   c.save();c.translate(...center);c.rotate(ph*.17*(j?1:-1));c.strokeStyle=rgba(P.light,Math.sin(Math.PI*u)*.44*I);c.lineWidth=.65;c.beginPath();c.ellipse(0,0,rr,rr*.59,.12,u*TAU+k, u*TAU+k+Math.PI*.90);c.stroke();c.restore()
-  }
- }
- // Two paths pull in opposite directions, bending and crossing at the portals.
- const path1=curve([w*.21,h+4],[-29,h+16],[-27,h*.43+10*Math.sin(ph)],[w*.13,-4]);
- const path2=curve([w*.38,-5],[w*.83,-35+8*Math.sin(ph)],[w+33,-8],[w+5,h*.71]);
- dimensionalBeam(c,path1,P,ph,.69*I,10*strength);
- dimensionalBeam(c,path2,P,-ph+.7,.78*I,11*strength);
- const lower=curve([w*.80,h+5],[w*.62,h+25],[-16,h*.93],[-3,h*.55]);
- dimensionalBeam(c,lower,P,ph*.6,.30*I,7);
- // Unique accent-dependent geometry, law of motion or celestial structure.
- c.save();c.globalAlpha=.65;entitySignature(c,w,h,t,key,P,I);c.restore();
- // Grain of reality flows into one rift and reappears at the other; motion reverses slowly.
- for(let j=0;j<20;j++){
-  const q=cycle(t,2.6+hash(seed+j)*2,hash(seed+j*3)),target=j%2?ca:cb,p=pointAtEdge(hash(seed+j*7),w,h);
-  const start=[p.x+p.nx*18,p.y+p.ny*18],s=q*q,arc=Math.sin(q*Math.PI)*8;
-  const x=start[0]+(target[0]-start[0])*s+p.nx*arc,y=start[1]+(target[1]-start[1])*s+p.ny*arc;
-  // A particle that passes behind the card is revealed only at its boundary.
-  if(x>0&&x<w&&y>0&&y<h)continue;const opacity=Math.sin(q*Math.PI)*I;
-  if(j%5===0)shard(c,x,y,2.2+hash(j)*2.0,t*.45+j,P,opacity*.74,1);
-  else star(c,x,y,.65+hash(j)*1.2,P,opacity*.78,j%7===0?1:0);
- }
-}
-function paintEntityConcept(c,w,h,pad,t,key,I=1){
- if(!conceptualProfiles[key])key='cyan';const P=conceptPalette(key,'entidade');
- c.save();c.translate(pad,pad);bloom(c,w*.82,-3,85,46,P.rgb,.2*I);bloom(c,0,h*.75,57,95,[95,108,145],.23*I);
- entityGeometry(c,w,h,t,key,P,I);c.restore()
-}
-function paintConceptInner(c,w,h,t,key,status,I=1){
- if(!conceptualProfiles[key])key='cyan';const P=conceptPalette(key,status),seed=statusProfiles[key].seed;
+function paintCorruptedInner(c,w,h,t,key,I=1){
+ if(!conceptualProfiles[key])key='cyan';const P=conceptPalette(key),seed=statusProfiles[key].seed;
  c.save();c.beginPath();c.rect(0,0,w,h);c.clip();
- if(status==='corrompido'){
   bloom(c,w*.97,2,w*.60,132,[46,12,34],.43*I);bloom(c,0,h-2,92,72,P.rgb,.22*I);
   // Actual invasion, visible only at the unused corners, not on the card's text.
   // A slow, organic invasion travels beneath the foreground, toward the empty header/body.
   for(let j=0;j<3;j++){const q=.40+.60*ease(cycle(t,5.4+j*.55,hash(seed+j))),root=[w-3-j*8,0],dir=[-.24-j*.24,1];growTendril(c,root,dir,29+j*9,5.0+j*.5,P,seed+j,t,q,conceptualProfiles[key].form)}
   for(let j=0;j<2;j++){const q=.26+.74*ease(cycle(t,5.9+j*.63,hash(seed+j+8))),root=[w,h*.63+j*15],dir=[-1,-.19+j*.37];growTendril(c,root,dir,33+j*8,6.2,P,seed+j+15,t,q,conceptualProfiles[key].form)}
   const f=curve([1,h*.83],[7,h*.87],[3,h*.94],[35,h+3]);paintInkRibbon(c,track(f,20),9,P,.72,t,.44)
- }else{
-  bloom(c,w*.96,0,w*.57,126,P.rgb,.15*I);bloom(c,0,h,95,76,[129,148,198],.13*I);
-  const ph=t*.49+seed*.1,f=curve([w*.64,-4],[w*.79,5],[w+4,13+6*Math.sin(ph)],[w+4,43]);dimensionalBeam(c,f,P,ph,.22*I,6.2);
-  // A dimensional ripple refracts the empty corner from within the card.
-  const rr=12+5*ease(cycle(t,5,hash(seed)));riftShape(c,w-5,5,rr,ph,P,.31*I,conceptualProfiles[key].form);
-  for(let j=0;j<2;j++){const q=cycle(t,3.2,hash(seed)+j*.5),r=13+q*34;c.save();c.translate(w-4,4);c.rotate(ph*.2);c.strokeStyle=rgba(P.light,Math.sin(q*Math.PI)*.18*I);c.lineWidth=.7;c.beginPath();c.ellipse(0,0,r,r*.64,.2,.9,Math.PI*1.85);c.stroke();c.restore()}
-  const f2=curve([w+2,h*.69],[w-28,h*.81],[w-12,h+4],[w*.73,h+2]);dimensionalBeam(c,f2,P,-ph,.26*I,7)
- }
  c.restore()
 }
+
+// Entidade: finite power climbs, coalesces, reaches toward a higher state,
+// then releases the excess. No voids, corruption, or completed divine halo.
+const ascensionProfiles={
+ cyan:['Céu partido','Descargas convergem e rompem o limite.',11],
+ violet:['Asas em formação','Penas etéreas se juntam e tentam abrir voo.',21],
+ amber:['Renascimento ígneo','Brasas tomam a forma de uma fênix ascendente.',34],
+ green:['Árvore da vida','Ramos de luz crescem e florescem acima da ficha.',47],
+ rose:['Flor do despertar','Pétalas se desprendem e formam uma flor luminosa.',58],
+ blue:['Maré celeste','Correntes líquidas sobem contra a gravidade.',63],
+ indigo:['Escadaria astral','Estrelas se conectam em degraus de transcendência.',72],
+ magenta:['Ritual de elevação','Glifos de energia se reúnem em um selo incompleto.',83],
+ crimson:['Limite da alma','Ondas de pressão explodem em labaredas ascendentes.',94],
+ copper:['Correntes rompidas','Elo após elo se desfaz em fragmentos incandescentes.',109],
+ gold:['Coroa em construção','Raios convergem em uma coroa que ainda não se fecha.',121],
+ lime:['Metamorfose','Células de luz amadurecem, abrem e liberam novas formas.',136],
+ teal:['Véu do infinito','Auroras se erguem e abrem passagem para um plano superior.',149],
+ silver:['Prisma da transcendência','Cristais flutuam e se alinham rumo à luz.',157],
+};
+function ascPalette(key){
+ const b=themes[key]||themes.cyan;return {rgb:b.rgb,light:statusMix(b.light,[255,248,223],.18),white:statusMix(b.white,[255,255,250],.45)}
+}
+const asFade=q=>Math.pow(Math.sin(Math.PI*clamp(q)),.78);
+function asStroke(c,pts,P,a,width=1){
+ if(a<=.005||pts.length<2)return;c.save();c.lineCap='round';c.lineJoin='round';
+ trace(c,pts);c.strokeStyle=rgba(P.rgb,a*.14);c.lineWidth=width*6;c.stroke();
+ c.strokeStyle=rgba(P.light,a*.26);c.lineWidth=width*2.5;c.stroke();
+ c.strokeStyle=rgba(P.white,a*.88);c.lineWidth=width;c.stroke();c.restore()
+}
+function asLeaf(c,x,y,size,rot,P,a,kind=0){
+ if(a<.01)return;c.save();c.translate(x,y);c.rotate(rot);let s=size;
+ c.beginPath();c.moveTo(0,s*.6);c.bezierCurveTo(-s*.65,0,-s*.58,-s*.5,0,-s);
+ c.bezierCurveTo(s*.58,-s*.45,s*.61,0,0,s*.6);c.closePath();
+ const g=c.createLinearGradient(0,s*.6,0,-s);g.addColorStop(0,rgba(P.rgb,0));g.addColorStop(.45,rgba(P.rgb,a*.7));g.addColorStop(1,rgba(P.white,a*.83));
+ c.fillStyle=g;c.fill();c.strokeStyle=rgba(P.light,a*.68);c.lineWidth=.65;c.stroke();
+ if(kind===1){c.beginPath();c.moveTo(0,s*.4);c.lineTo(0,-s*.85);c.stroke()}
+ c.restore()
+}
+function asArc(c,x,y,rx,ry,start,end,P,a,width=.8){asStroke(c,track(s=>[x+rx*Math.cos(start+(end-start)*s),y+ry*Math.sin(start+(end-start)*s)],26),P,a,width)}
+function asShard(c,x,y,r,rot,P,a){
+ c.save();c.translate(x,y);c.rotate(rot);const pts=[[0,-r*1.5],[r*.58,-r*.2],[r*.34,r*.7],[0,r],[-r*.55,-r*.1],[0,-r*1.5]];
+ c.beginPath();pts.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.fillStyle=rgba(P.rgb,a*.28);c.fill();c.strokeStyle=rgba(P.light,a);c.lineWidth=.8;c.stroke();
+ asStroke(c,[[0,-r*1.5],[0,r],[r*.58,-r*.2]],P,a*.7,.6);c.restore()
+}
+function asGlyph(c,x,y,r,angle,P,a,segments=4){
+ c.save();c.translate(x,y);c.rotate(angle);const pts=track(s=>[Math.cos(s*TAU)*r,Math.sin(s*TAU)*r],segments);
+ asStroke(c,pts,P,a,.75);asStroke(c,[[0,-r*.63],[0,r*.63],[-r*.43,0],[r*.43,0]],P,a*.72,.65);c.restore()
+}
+function ascensionPath(w,h,j,t,key){
+ const side=j%2?1:-1,e=side>0?w:0,phase=t*(.72+(j%3)*.12)+j*1.6;
+ // All energies take off from below, but their path changes by color.
+ return s=>{const y=h+13-(h+33)*s,base=4+(j%3)*5,turn=key==='blue'?9:key==='teal'?7:key==='violet'?5:3.6;
+  return [e+side*(base+Math.sin(s*Math.PI)*6+Math.sin(s*(key==='cyan'?22:9)+phase)*turn),y]
+ }
+}
+function ascensionUpflow(c,w,h,t,key,P,I){
+ const seed=ascensionProfiles[key][2],amp=.66+.34*(.5-.5*Math.cos(t*1.35+seed));
+ const count=key==='teal'?3:key==='crimson'?4:2;
+ for(let j=0;j<count;j++){
+  const fn=ascensionPath(w,h,j,t,key),phase=t*.77+j;
+  silk(c,fn,key==='teal'?12:key==='crimson'?10:7.0,P,(.24+.15*amp)*I,phase);
+  const q=fract(t*(.27+(j%3)*.035)+hash(seed+j));const len=.31+.10*amp;
+  const a=Math.max(0,q-len),b=Math.min(1,q+.02);if(b>a)asStroke(c,track(s=>fn(a+(b-a)*s),28),P,asFade(q)*.94*I,1.05);
+ }
+ for(let j=0;j<22;j++){
+  const q=fract(t*(.23+hash(j+seed)*.18)+hash(j*7+seed)),side=j%2?1:-1,e=side>0?w:0;
+  const x=e+side*(4+10*hash(j*3.1)+4*Math.sin(q*7+j)),y=h+12-q*(h+35);
+  const a=asFade(q)*(.5+.5*hash(j))*I;
+  if(key==='cyan'||key==='crimson'||key==='copper')asStroke(c,[[x,y+3+8*hash(j)],[x,y]],P,a,.75);
+  else if(key==='rose'||key==='green')asLeaf(c,x,y,1.8+hash(j)*2,q*5+j,P,a*.7,1);
+  else if(key==='silver')asShard(c,x,y,1.3+hash(j)*1.8,j+q*2,P,a*.75);
+  else star(c,x,y,.65+hash(j)*1.15,P,a,j%8===0?1:0)
+ }
+}
+// Each signature is an ascent, not an independent spatial anomaly.
+function ascensionSignature(c,w,h,t,key,P,I){
+ const seed=ascensionProfiles[key][2],q=fract(t/5.6+hash(seed)),charge=Math.pow(q,.66),release=asFade(q);
+ const cx=w*.5,cy=-7;const A=I*(.60+.40*release);
+ switch(key){
+ case 'cyan':{
+   // Successive bolts climb from different heights, fuse at the apex.
+   for(let j=0;j<5;j++){
+    const side=j%2?1:-1,e=side>0?w:0,u=fract(t*.59+j*.21),y=h+7-u*(h+8),pts=[];
+    for(let k=0;k<=12;k++){const s=k/12;pts.push([e+side*(4+3*Math.sin(k*5+seed+j)+7*Math.sin(s*Math.PI)),y-24*s])}
+    asStroke(c,pts,P,asFade(u)*.95*I,1.1)
+   }
+   for(let j=0;j<2;j++){const side=j?1:-1,fn=s=>[cx+side*(w*.48)*(1-s),-2-16*Math.sin(s*Math.PI*.5)+3*Math.sin(s*28+t*6+j)*Math.sin(Math.PI*s)];asStroke(c,track(fn,36),P,A,.95)}
+   star(c,cx,-18,2.6+2*release,P,A,1);break
+ }
+ case 'violet':{
+   // Two incomplete wings unfold, with feathers independently sliding upward.
+   for(let j=0;j<2;j++){const side=j?1:-1,edge=j?w:0,open=.24+.76*release;
+    for(let k=0;k<8;k++){const f=k/7,x=edge+side*(5+f*8),y=h*.60-f*h*.55,len=(25+23*f)*open;
+     const path=curve([x,y],[x+side*len*.3,y-len*.16],[x+side*len*.48,y-len*.67],[x+side*len*.25,y-len]);
+     silk(c,path,5.6+2*f,P,.66*A,t+j+k);asStroke(c,track(path,20),P,.50*A,.6)
+    }
+    const top=curve([edge,-1],[edge+side*18,-18],[cx+side*w*.19,-20],[cx+side*10,-10]);silk(c,top,5.5,P,A*.43,t+j);
+   }star(c,cx,-12,2.4,P,A,1);break
+ }
+ case 'amber':{
+   // A phoenix-like crest bursts from a pair of flames that race upwards.
+   for(let j=0;j<7;j++){let side=j%2?1:-1,spread=(j>>1)*.13,x=cx+side*w*(.12+spread);
+    let f=curve([x,0],[x+side*10,-9],[cx+side*w*.18,-13-9*release],[cx+side*w*.095,-25+7*Math.sin(t*2+j)]);
+    silk(c,f,10-j*.64,P,A*.75,t*2+j);filament(c,track(f),1.05,P,A*.87,true)
+   }
+   for(let side of [-1,1]){const f=curve([cx+side*19,3],[cx+side*8,-9],[cx+side*3,-15],[cx,-27]);silk(c,f,8.2,P,A*.78,t*1.6+side);filament(c,track(f),1.1,P,A*.9,true)}star(c,cx,-25,2.8,P,A,1);
+   for(let j=0;j<12;j++){let u=fract(t*.41+j*.083),x=cx+(hash(j+seed)-.5)*w*.68,y=-u*25;
+    star(c,x,y,.8+hash(j)*1.3,P,asFade(u)*A,j%5===0?1:0)}break
+ }
+ case 'green':{
+   // Deliberate growth: each stem reaches the canopy; leaves unfurl in sequence.
+   for(let side of [-1,1]){let e=side>0?w:0;
+    const path=s=>[e+side*(7+5*Math.sin(s*13+t*.6)),h*(1-s)-7*s];
+    asStroke(c,track(path,45),P,A*.83,.85);
+    for(let j=0;j<9;j++){let s=(j+.5)/10,[x,y]=path(s),open=asFade(fract(q+j*.092));asLeaf(c,x+side*5,y-5,3+6*open,side*(j%2?.70:-.7),P,A*.73,1)}
+    let branch=curve([e,-3],[e+side*16,-11],[cx+side*w*.22,-29],[cx+side*2,-16]);asStroke(c,track(branch),P,A*.76,1);
+    for(let j=1;j<=5;j++){let [x,y]=branch(j/6);asLeaf(c,x,y,3+4*release,side*(.6-j*.28),P,A*.85,1)}
+   }
+   for(let j=0;j<5;j++)asLeaf(c,cx,-12,4+4*release,j*TAU/5+t*.14,P,A*.66);break
+ }
+ case 'rose':{
+   for(let j=0;j<18;j++){const u=fract(t*.24+j*.057),side=j%2?1:-1,x=u<.90?(side>0?w:0)+side*(7+8*Math.sin(u*10+j)):cx+side*w*.45*(1-(u-.90)*10),y=h*(1-u)-23*u;asLeaf(c,x,y,3+hash(j)*3.4,u*5+j,P,asFade(u)*A)}
+   for(let j=0;j<10;j++){let angle=j*TAU/10+t*.16,r=7+9*release;asLeaf(c,cx+Math.sin(angle)*r,-11-Math.cos(angle)*r*.55,6+4*charge,angle,P,A*.84)}
+   star(c,cx,-11,2.6,P,A,1);break
+ }
+ case 'blue':{
+   for(let j=0;j<5;j++){const side=j%2?1:-1,e=side>0?w:0;
+    const fn=s=>[e+side*(6+(j%3)*4+7*Math.sin(s*TAU*1.5-t*1.45+j)),h+5-s*(h+24)];
+    silk(c,fn,6.7,P,.40*A,t-j);filament(c,track(fn),.65,P,.73*A,true)
+   }
+   for(let j=0;j<3;j++){const wave=curve([w*.08,-j*3],[w*.32,-24-j*1.6],[w*.62,-4+j*2],[w*.93,-21+4*Math.sin(t+j)]);silk(c,wave,4.4,P,.45*A,t+j)}
+   for(let j=0;j<11;j++){const u=fract(t*.33+j*.091),x=w*(.10+.8*hash(j)),y=-3-u*21;star(c,x,y,1+hash(j)*1.6,P,asFade(u)*A,0)}break
+ }
+ case 'indigo':{
+   for(let side of [-1,1]){const e=side>0?w:0;let points=[];for(let j=0;j<7;j++){const u=j/6,x=e+side*(7+8*Math.sin(j*1.65)),y=h-8-u*(h+3);points.push([x,y]);if(j){const a=points[j-1],b=points[j];asStroke(c,[a,[a[0]+side*7,b[1]],b],P,A*.6,.7)}star(c,x,y,1.4+1.4*Math.pow(Math.sin(t*2-j*.55),2),P,A,1)}}
+   let constellation=[[w*.12,-5],[w*.23,-17],[w*.40,-12],[cx,-26],[w*.60,-12],[w*.77,-17],[w*.88,-5]];
+   asStroke(c,constellation,P,A*.91,.75);for(let j=0;j<constellation.length;j++)star(c,...constellation[j],j===3?3:1.4,P,A*.9,1);break
+ }
+ case 'magenta':{
+   for(let j=0;j<10;j++){let u=fract(t*.20+j*.10),side=j%2?1:-1,e=side>0?w:0;asGlyph(c,e+side*(8+4*Math.sin(u*6)),h+5-u*(h+12),3.4+u*2.3,t*.5+j,P,asFade(u)*A,j%2?4:3)}
+   for(let j=0;j<3;j++){let r=7+j*4+charge*2;asArc(c,cx,-9,r*1.8,r*.67,-Math.PI*.94+t*.13+j*.65,Math.PI*.46+t*.13+j*.65,P,A*.86,.75)}
+   for(let j=0;j<3;j++)asGlyph(c,cx+(j-1)*w*.20,-7-7*(j===1),5+release*2,t*.28+j,P,A,j===1?6:4);break
+ }
+ case 'crimson':{
+   for(let j=0;j<4;j++){const u=fract(t*.57+j*.25),y=h+7-u*(h+13);for(let side of [-1,1]){const e=side>0?w:0,fn=curve([e,y+8],[e+side*(20+9*release),y+3],[e+side*9,y-9],[e+side*5,y-15]);silk(c,fn,7+release*2,P,asFade(u)*.9*I,t+j);filament(c,track(fn),1.2,P,asFade(u)*I,true)}}
+   for(let j=0;j<9;j++){const x=w*(.10+j*.10),f=curve([x,4],[x+9*Math.sin(t*2+j),-5],[x-5*Math.sin(t+j),-18],[x+6*Math.sin(t*1.4+j),-9-17*Math.pow(Math.sin(t*1.4+j),2)]);silk(c,f,8.5,P,.70*A,t*2+j)}break
+ }
+ case 'copper':{
+   for(let j=0;j<12;j++){const side=j%2?1:-1,e=side>0?w:0,u=fract(t*.20+j*.0833),x=e+side*(7+10*u*u),y=h+4-u*(h+25),a=asFade(u)*I;
+    if(u<.66){asArc(c,x,y,3.5,6.6,(j%2)*.4,TAU+(j%2)*.4,P,a*.9,1.25)}
+    else{for(let k=0;k<2;k++)asShard(c,x+side*(k?1:-1)*5*(u-.65)*4,y+(k?2:-2),2.6,t*2+k,P,a*.9)}
+   }
+   for(let j=0;j<7;j++){const u=fract(t*.37+j*.143);asStroke(c,[[cx+(j-3)*w*.115,-2],[cx+(j-3)*w*.13,-8-16*u]],P,asFade(u)*A,1.05)}
+   asArc(c,cx,-2,w*.30,15,Math.PI*1.08,Math.PI*1.49,P,A,.95);asArc(c,cx,-2,w*.30,15,Math.PI*1.55,Math.PI*1.92,P,A,.95);break
+ }
+ case 'gold':{
+   const lift=4+14*release,span=w*.40;let pts=[[cx-span,-1],[cx-span*.74,-lift*.78],[cx-span*.46,-lift*.48],[cx-span*.26,-lift-3],[cx-4,-lift*.64]];
+   asStroke(c,pts,P,A,1.25);asStroke(c,pts.map(p=>[w-p[0],p[1]]),P,A,1.25);
+   for(let j=0;j<7;j++){const x=cx+(j-3)*span/3,u=fract(t*.30+j*.13),y=-3-15*u;asStroke(c,[[x,y+10],[x,y]],P,asFade(u)*A,.86)}
+   for(let j=0;j<2;j++){const a=Math.PI*(1.06+j*.48);asArc(c,cx,-2,span,19,a,a+.42*Math.PI,P,A*.47,.6)}
+   star(c,cx,-lift-4,2.7+release,P,A,1);break
+ }
+ case 'lime':{
+   for(let j=0;j<14;j++){const side=j%2?1:-1,e=side>0?w:0,u=fract(t*.25+j/14),x=e+side*(8+6*Math.sin(u*7+j)),y=h+3-u*(h+18),r=2+4*Math.sin(Math.PI*u),a=asFade(u)*A;
+    if(u<.60){asArc(c,x,y,r,r*1.2,0,TAU,P,a,.65);star(c,x,y,r*.32,P,a,0)}
+    else{asLeaf(c,x-2,y,r,-.8,P,a);asLeaf(c,x+2,y,r,.8,P,a)}
+   }
+   for(let j=0;j<6;j++){let r=4+3*Math.sin(t*1.2+j),x=w*(.18+j*.128),y=-7-7*Math.sin(j*Math.PI/5);asLeaf(c,x-3,y,r,-.7,P,A);asLeaf(c,x+3,y,r,.7,P,A)}break
+ }
+ case 'teal':{
+   for(let j=0;j<5;j++){const side=j%2?1:-1,e=side>0?w:0,fn=s=>[e+side*(5+(j%3)*4+9*Math.sin(s*13-t*.8+j)*Math.sin(s*Math.PI)),h+4-s*(h+24)];silk(c,fn,8,P,.40*A,t*.8+j)}
+   for(let j=0;j<4;j++){const fn=s=>[w*(.04+.92*s),-5-13*Math.sin(Math.PI*s)+5*Math.sin(s*10-t*.9+j)+j*2];silk(c,fn,5.7,P,.43*A,t+j)}
+   for(let j=0;j<10;j++){const u=fract(t*.21+j*.1),x=w*(.08+.84*hash(j+seed));star(c,x,-5-u*21,.9+hash(j)*1.5,P,asFade(u)*A,j%5===0?1:0)}break
+ }
+ case 'silver':{
+   for(let j=0;j<12;j++){const u=fract(t*.18+j/12),side=j%2?1:-1,e=side>0?w:0,x=e+side*(7+8*Math.sin(Math.PI*u)),y=h+5-u*(h+20),a=asFade(u)*A;
+    asShard(c,x,y,3.2+3*u,t*.48+j*.7,P,a);asStroke(c,[[x,y+8],[x,y+2]],P,a*.45,.7)}
+   for(let j=0;j<7;j++){const u=(j-3)/3,x=cx+u*w*.30,y=-9-(1-Math.abs(u))*10-3*release;asShard(c,x,y,4+5*(1-Math.abs(u)),u*.55+t*.12,P,A*.92)}
+   star(c,cx,-24,2.4,P,A,1);break
+ }
+ }
+}
+function paintAscendedOuter(c,w,h,pad,t,key,I=1){
+ if(!ascensionProfiles[key])key='cyan';const P=ascPalette(key);c.save();c.translate(pad,pad);
+ const pulse=.60+.40*Math.sin(t*.85+ascensionProfiles[key][2])**2;
+ bloom(c,w*.50,h-1,w*.48,38,P.rgb,.21*I);
+ bloom(c,w*.50,0,w*.51,45,P.rgb,.36*I*pulse);
+ bloom(c,1,h*.52,36,h*.52,P.rgb,.18*I);bloom(c,w-1,h*.52,36,h*.52,P.rgb,.18*I);
+ const u=fract(t/3.7+hash(ascensionProfiles[key][2])); const build=asFade(u);
+ const lower=curve([w*.16,h+4],[w*.32,h+17+9*build],[w*.70,h+16+9*build],[w*.85,h+5]);
+ silk(c,lower,5.9+4*build,P,.28*I*build,t*.85);
+ ascensionUpflow(c,w,h,t,key,P,I);ascensionSignature(c,w,h,t,key,P,I);
+ // At the final stage the streams lift above the card and attempt to coalesce.
+ // The small gathering point never becomes a permanent divine halo.
+ const seed=ascensionProfiles[key][2],phase=fract(t/5.6+hash(seed)),focus=Math.pow(Math.sin(Math.PI*phase),3);
+ for(let j=0;j<8;j++){
+  const s=fract(t*.34+hash(seed+j)),side=j%2?1:-1;
+  const x=w*.50+side*w*.46*(1-s),y=-4-(17+5*focus)*Math.sin(s*Math.PI*.5);
+  const a=asFade(s)*(.43+.51*focus)*I;
+  if(key==='silver')asShard(c,x,y,1.9+s,t*.5+j,P,a);
+  else if(key==='green'||key==='rose'||key==='lime')asLeaf(c,x,y,1.9+s,side*(1-s)*1.1,P,a);
+  else if(key==='copper'||key==='cyan'||key==='crimson')asStroke(c,[[x+side*6,y+1],[x,y]],P,a,.85);
+  else star(c,x,y,.9+s*.65,P,a,j%5===0?1:0);
+ }
+ const surge=Math.exp(-Math.pow((phase-.74)*11,2));bloom(c,w*.5,-18,26,15,P.light,.39*surge*I);
+ if(surge>.05)star(c,w*.5,-20,2.0+3*surge,P,surge*.89*I,1);
+ c.restore()
+}
+function paintAscendedInner(c,w,h,t,key,I=1){
+ if(!ascensionProfiles[key])key='cyan';const P=ascPalette(key),seed=ascensionProfiles[key][2];c.save();c.beginPath();c.rect(0,0,w,h);c.clip();
+ bloom(c,w*.49,h,w*.54,75,P.rgb,.18*I);bloom(c,w*.79,0,w*.60,115,P.rgb,.20*I);
+ // Faint streaks travel upward under the border and content; no pulsing opacity on text.
+ for(let j=0;j<5;j++){const q=fract(t*.26+hash(seed+j)),side=j%2?1:-1,x=side>0?w-4-j*2:4+j*2,y=h+20-q*(h+40);asStroke(c,[[x,y+18],[x+Math.sin(t+j)*2,y]],P,asFade(q)*.36*I,.65)}
+ c.restore()
+}
+
 export const divineAuraAccents = Object.freeze(Object.keys(recipes));
 export const specialAuraAccents = Object.freeze(Object.keys(conceptualProfiles));
+export const entityAuraAccents = Object.freeze(Object.keys(ascensionProfiles));
 
-/** Keep the original divine recipes unchanged; the new statuses use their approved V2 behavior. */
+/** Keep the original divine recipes unchanged; the entity status uses the approved ascension animation. */
 export function paintNpcOuter(ctx,width,height,pad,time,theme,status,intensity=1){
  if(status==="corrompido")paintCorruptedConcept(ctx,width,height,pad,time,theme,intensity);
- else if(status==="entidade")paintEntityConcept(ctx,width,height,pad,time,theme,intensity);
+ else if(status==="entidade")paintAscendedOuter(ctx,width,height,pad,time,theme,intensity);
  else if(status==="divindade")paintOuter(ctx,width,height,pad,time,theme,intensity);
 }
 export function paintNpcInner(ctx,width,height,time,theme,status,intensity=1){
- if(status==="corrompido"||status==="entidade")paintConceptInner(ctx,width,height,time,theme,status,intensity);
+ if(status==="corrompido")paintCorruptedInner(ctx,width,height,time,theme,intensity);
+ else if(status==="entidade")paintAscendedInner(ctx,width,height,time,theme,intensity);
  else if(status==="divindade")paintInner(ctx,width,height,time,theme,intensity);
 }
 export { paintOuter, paintInner };
