@@ -371,3 +371,22 @@
 .npc-card[data-accent="black"]:hover, .npc-card[data-accent="black"]:focus-within { border-color: #a0a4ab; }
 .npc-swatches input[value="black"] + span { box-shadow: inset 0 0 0 1px #8b8e94; }
 .npc-swatches input[value="black"]:checked + span { outline-color: #c0c3c9; }
+
+/* Only the four extended accents use the larger feathered canvas.
+   Fade across the grid gap before reaching adjacent text. */
+.npc-card:is([data-aura="black"], [data-aura="scarlet"], [data-aura="white"], [data-aura="orange"]) {
+  & .npc-divine-aura {
+    inset: -55px;
+    width: calc(100% + 110px);
+    height: calc(100% + 110px);
+    clip-path: none;
+    mask-image: linear-gradient(to right, transparent 34px, black 55px, black calc(100% - 55px), transparent calc(100% - 34px)),
+                linear-gradient(transparent 32px, black 55px, black calc(100% - 55px), transparent calc(100% - 32px));
+    mask-composite: intersect;
+  }
+  & .npc-card-head > div:last-child, & .npc-summary > div, & details, & footer {
+    background: linear-gradient(110deg, #06121dbd, #08121d59), var(--accent-soft);
+    text-shadow: 0 1px 3px #000;
+  }
+  & dt { color: #d1e0e8; }
+}
