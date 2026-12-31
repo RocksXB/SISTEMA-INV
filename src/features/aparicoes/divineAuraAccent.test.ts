@@ -57,7 +57,7 @@ describe("auras visuais dos status", () => {
     expect(npcAuraAccent(npcCardStatus([["Status", "Entidade"]], "Divindades"), "silver")).toBe("silver");
   });
 
-  it("executa as 42 combinações de status e cor sem depender de imagens", () => {
+  it("executa todas as combinações de status e cor sem depender de imagens", () => {
     for (const status of statuses) {
       for (const accent of divineAuraAccents) {
         const { ctx, trace } = recordedCanvas();
@@ -68,7 +68,7 @@ describe("auras visuais dos status", () => {
     }
   });
 
-  it("anima todas as 14 cores de Entidade com trajetórias distintas e movimento contínuo", () => {
+  it("anima todas as cores de Entidade com trajetórias distintas e movimento contínuo", () => {
     const recipes = new Set<string>();
     for (const accent of entityAuraAccents) {
       const first = recordedCanvas();
@@ -79,6 +79,21 @@ describe("auras visuais dos status", () => {
       recipes.add(JSON.stringify(first.trace));
     }
     expect(recipes.size).toBe(entityAuraAccents.length);
+  });
+
+  it("anima as quatro novas cores de forma diferente em cada status", () => {
+    for (const accent of ["black", "scarlet", "white", "orange"] as const) {
+      const signatures = new Set<string>();
+      for (const status of statuses) {
+        const a = recordedCanvas();
+        const b = recordedCanvas();
+        paintNpcOuter(a.ctx, 320, 254, 42, 0.7, accent, status);
+        paintNpcOuter(b.ctx, 320, 254, 42, 2.9, accent, status);
+        expect(a.trace).not.toEqual(b.trace);
+        signatures.add(JSON.stringify(a.trace));
+      }
+      expect(signatures.size).toBe(3);
+    }
   });
 
   it("mantém a família divina original e diferencia comportamento dos novos status", () => {

@@ -5,7 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import { Empty, ErrorState, Loading, Modal, Panel } from "../components/Ui";
 import { CatalogOrder } from "../components/CatalogOrder";
 import { compareCatalogEntries, type CatalogSort } from "../utils/catalogSort";
-import { isNpcAccent, npcAccents } from "../config/npcAccents";
+import { isNpcAccent, npcAccents, npcAccentInk } from "../config/npcAccents";
 import { DivineAura } from "../features/aparicoes/DivineAura";
 import { npcAuraAccent } from "../features/aparicoes/divineAuraAccent";
 import { useAuth } from "../features/auth/AuthContext";
@@ -63,8 +63,8 @@ function NpcCard({ npc, topic, campaignDate, onEdit, onNotes }: { npc: Npc; topi
   const summary = other.filter(([label]) => summaryFields.has(normalize(label)));
   const details = other.filter(([label]) => !summaryFields.has(normalize(label)));
   return (
-    <article className="npc-card" data-status={status} data-aura={auraAccent}
-      style={{ "--npc-accent": npcAccents[accent][1] } as CSSProperties}>
+    <article className="npc-card" data-status={status} data-aura={auraAccent} data-accent={accent}
+      style={{ "--npc-accent": npcAccents[accent][1], "--npc-accent-ink": npcAccentInk(accent) } as CSSProperties}>
       {auraAccent && isAnimatedNpcStatus(status) && <DivineAura accent={auraAccent} status={status} />}
       <header className="npc-card-head">
         <div className="npc-portrait">

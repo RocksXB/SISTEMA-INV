@@ -89,6 +89,7 @@
 }
 .npc-card {
   --accent: var(--npc-accent, var(--cyan));
+  --accent-ink: var(--npc-accent-ink, var(--accent));
   --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
   min-width: 0;
   border: 1px solid var(--border);
@@ -120,7 +121,7 @@
   overflow: hidden;
   border-right: 1px solid var(--border);
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   font: 700 22px "Chakra Petch", system-ui, sans-serif;
 }
 .npc-portrait img {
@@ -133,7 +134,7 @@
 }
 .npc-topic {
   margin: 0 0 6px;
-  color: var(--accent);
+  color: var(--accent-ink);
   font: 600 10px "Chakra Petch", system-ui, sans-serif;
   letter-spacing: .1em;
   text-transform: uppercase;
@@ -230,7 +231,7 @@
   margin: 6px 0 0;
   padding: 3px 6px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 10px;
 }
 .npc-summary, .npc-details-fields {
@@ -253,7 +254,7 @@
 .npc-card dt { color: #9fbac8; overflow-wrap: anywhere; }
 .npc-card dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .npc-card summary { padding: 10px 12px; cursor: pointer; color: #c5dce6; font-size: 12px; }
-.npc-card summary::marker { color: var(--accent); }
+.npc-card summary::marker { color: var(--accent-ink); }
 .npc-card footer {
   display: flex;
   justify-content: flex-end;
@@ -269,7 +270,7 @@
   padding: 6px 8px;
   border: 1px solid var(--border);
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 11px;
 }
 .npc-card footer button:hover, .npc-card summary:hover { background: var(--accent-soft); }
@@ -363,3 +364,10 @@
   .npc-edit-row textarea { grid-column: 1 / -1; grid-row: 2; }
   .npc-edit-settings { grid-template-columns: 1fr; }
 }
+
+/* A dark accent still needs a visible edge and readable controls. */
+.npc-card[data-accent="black"] { background: #090a0c; border-color: #52565c; --accent-soft: #17191d; }
+.npc-card[data-accent="black"][data-aura] .npc-card-head { background: radial-gradient(ellipse at 14% 0%, #202226, #090a0c 84%); }
+.npc-card[data-accent="black"]:hover, .npc-card[data-accent="black"]:focus-within { border-color: #a0a4ab; }
+.npc-swatches input[value="black"] + span { box-shadow: inset 0 0 0 1px #8b8e94; }
+.npc-swatches input[value="black"]:checked + span { outline-color: #c0c3c9; }

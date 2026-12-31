@@ -3,14 +3,14 @@ import { kinship } from "../features/family/kinship";
 import { ArrowLeft, ChevronRight, Network, Plus, Save, Search, Settings, UserPlus } from "lucide-react";
 import { Loading, Modal } from "../components/Ui";
 import { useAuth } from "../features/auth/AuthContext";
-import { npcAccents, type NpcAccent } from "../config/npcAccents";
+import { npcAccents, npcAccentInk, type NpcAccent } from "../config/npcAccents";
 import { loadNpcs, normalizeNpcText, refreshPortraitSession, type Npc } from "../services/aparicoesService";
 import { listFamilies, readFamily, saveFamily } from "../services/familyService";
 import { connect, encode, generations, groups, kindKeys, kinds, tieLabel, type Family, type Kind, type Summary, type Tie } from "../features/family/model";
 import Board from "../features/family/Board";
 import "./family.css";
 
-const tint = (accent: NpcAccent) => ({ "--kin": npcAccents[accent][1] } as CSSProperties);
+const tint = (accent: NpcAccent) => ({ "--kin": npcAccentInk(accent) } as CSSProperties);
 const matches = (name: string, search: string) => normalizeNpcText(name).includes(normalizeNpcText(search.trim()));
 const byName = (a: {name:string}, b: {name:string}) => a.name.localeCompare(b.name, "pt-BR");
 const fingerprint = (tree: Family) => JSON.stringify(encode(tree));
@@ -202,7 +202,7 @@ export default function FamilyPage() {
           <label>Nome da família<input maxLength={60} placeholder="Ex. Valença" value={tree.name} onChange={e => setTree({ ...tree, name: e.target.value })}/></label>
           <label>Cor de destaque<select value={tree.accent} onChange={e => setTree({ ...tree, accent: e.target.value as NpcAccent })}>
             {Object.entries(npcAccents).map(([key,[label]]) => <option key={key} value={key}>{label}</option>)}</select></label>
-          <div className="kin-row"><Network color={npcAccents[tree.accent][1]}/>{tree.name}</div>
+          <div className="kin-row"><Network color={npcAccentInk(tree.accent)}/>{tree.name}</div>
           <button className="primary" disabled={busy || !tree.name.trim()} onClick={close}>Continuar na árvore</button>
           {!!tree.revision && <button disabled={busy} onClick={() => persist(true)}>Excluir família</button>}
         </>}

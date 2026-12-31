@@ -318,8 +318,9 @@ function silverEffect(c,w,h,t,P,I){
  }
 }
 const recipes={cyan:cyanEffect,violet,amber:amberEffect,green:greenEffect,rose:roseEffect,blue:blueEffect,indigo:indigoEffect,magenta:magentaEffect,crimson:red,copper:copperEffect,gold,lime:limeEffect,teal:tealEffect,silver:silverEffect};
-function paintOuter(c,w,h,pad,t,theme,I=1){const key=recipes[theme]?theme:'cyan',P=themes[key];c.save();c.translate(pad,pad);recipes[key](c,w,h,t,P,I);c.restore()}
+function paintOuter(c,w,h,pad,t,theme,I=1){if(isExtraAura(theme)){paintExtraOuter(c,w,h,pad,t,theme,'divindade',I);return}const key=recipes[theme]?theme:'cyan',P=themes[key];c.save();c.translate(pad,pad);recipes[key](c,w,h,t,P,I);c.restore()}
 function paintInner(c,w,h,t,theme,I=1){
+ if(isExtraAura(theme)){paintExtraInner(c,w,h,t,theme,'divindade',I);return}
  if(theme==='gold'||theme==='violet'||theme==='crimson'){inside(c,w,h,t,theme==='crimson'?'red':theme,I);return}
  const P=themes[theme]||themes.cyan,pulse=.75+.25*Math.sin(t*.9);c.save();c.beginPath();c.rect(0,0,w,h);c.clip();
  bloom(c,w*.98,3,w*.65,112,P.rgb,.13*I*pulse);bloom(c,w*.03,h*.9,w*.4,80,P.light,.075*I);
@@ -739,17 +740,223 @@ function paintAscendedInner(c,w,h,t,key,I=1){
  c.restore()
 }
 
-export const divineAuraAccents = Object.freeze(Object.keys(recipes));
-export const specialAuraAccents = Object.freeze(Object.keys(conceptualProfiles));
-export const entityAuraAccents = Object.freeze(Object.keys(ascensionProfiles));
+// Four saturated accents, with three independent visual languages per accent.
+// Black uses a genuinely dark body with neutral backlighting, not a purple or grey recolor.
+const extraAuraProfiles={
+ black:{rgb:[11,11,14],light:[129,134,145],white:[232,235,239],seed:173},
+ scarlet:{rgb:[255,0,0],light:[255,48,41],white:[255,206,169],seed:181},
+ white:{rgb:[240,242,246],light:[255,255,255],white:[255,255,255],seed:191},
+ orange:{rgb:[255,97,0],light:[255,157,27],white:[255,244,192],seed:203}
+};
+function isExtraAura(key){return Object.hasOwn(extraAuraProfiles,key)}
+function extraDarkRibbon(c,fn,width,t,a,P){
+ const pts=track(fn,34),l=[],r=[];
+ for(let k=0;k<pts.length;k++){
+  const s=k/(pts.length-1),p=pts[k],v0=pts[Math.max(0,k-1)],v1=pts[Math.min(pts.length-1,k+1)],dx=v1[0]-v0[0],dy=v1[1]-v0[1],len=Math.hypot(dx,dy)||1;
+  const d=width*Math.pow(Math.sin(s*Math.PI),.72)*(.79+.21*Math.sin(s*19-t));
+  l.push([p[0]-dy/len*d,p[1]+dx/len*d]);r.push([p[0]+dy/len*d,p[1]-dx/len*d])
+ }
+ c.save();c.beginPath();l.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));r.slice().reverse().forEach(p=>c.lineTo(...p));c.closePath();
+ c.shadowColor=rgba(P.light,a*.40);c.shadowBlur=8;c.fillStyle=rgba([2,2,4],a*.98);c.fill();c.shadowBlur=0;
+ filament(c,l,.8,P,a*.71,true);filament(c,r,.55,P,a*.44);c.restore()
+}
+function extraArc(c,x,y,rx,ry,angle,start,span,P,a,width){
+ const co=Math.cos(angle),si=Math.sin(angle),fn=s=>{const p=start+s*span,X=rx*Math.cos(p),Y=ry*Math.sin(p);return[x+X*co-Y*si,y+X*si+Y*co]};
+ filament(c,track(fn,40),width,P,a,true)
+}
+function extraFeather(c,x,y,size,angle,P,a){
+ c.save();c.translate(x,y);c.rotate(angle);const g=c.createLinearGradient(0,0,0,-size);g.addColorStop(0,rgba(P.light,0));g.addColorStop(.53,rgba(P.light,a*.65));g.addColorStop(1,rgba(P.white,a));
+ c.beginPath();c.moveTo(0,1);c.bezierCurveTo(-size*.42,-size*.36,-size*.12,-size*.90,0,-size);
+ c.bezierCurveTo(size*.31,-size*.78,size*.35,-size*.30,0,1);c.fillStyle=g;c.fill();
+ c.strokeStyle=rgba(P.white,a*.55);c.lineWidth=.65;c.stroke();c.beginPath();c.moveTo(0,0);c.lineTo(0,-size*.85);c.stroke();c.restore()
+}
+function extraShard(c,x,y,r,angle,P,a,dark=false){
+ c.save();c.translate(x,y);c.rotate(angle);c.beginPath();c.moveTo(0,-r*1.45);c.lineTo(r*.66,-r*.28);c.lineTo(r*.27,r*.78);c.lineTo(-r*.57,r*.48);c.closePath();c.fillStyle=rgba(dark?[3,3,7]:P.rgb,a*.65);c.fill();c.strokeStyle=rgba(P.light,a*.8);c.lineWidth=.8;c.stroke();c.restore()
+}
+function extraParticles(c,w,h,t,P,I,mode='rise',n=26){
+ for(let j=0;j<n;j++){
+  const u=fract(t*(.22+hash(j+P.seed)*.25)+hash(j*2.8+P.seed)),a=Math.sin(Math.PI*u)*(.50+.5*hash(j))*I;
+  if(mode==='fall'||mode==='rise'){
+   const side=j%2?1:-1,e=side>0?w:0,x=e+side*(5+hash(j)*16+3*Math.sin(u*8+j)),y=mode==='rise'?h+8-u*(h+30):-18+u*(h+27);
+   if(P.seed===173)extraShard(c,x,y,1.8+1.5*hash(j),t*.7+j,P,a,true);
+   else if(mode==='fall'&&j%3===0)extraShard(c,x,y,2+hash(j)*2,j+t,P,a);
+   else {star(c,x,y,.55+hash(j)*1.25,P,a,j%7===0?1:0);if(mode==='rise'&&j%3===0)asStroke(c,[[x,y+7],[x,y]],P,a*.73,.75)}
+  }else{const theta=hash(j*7+P.seed)*TAU+t*.16,r=w*.48+17*hash(j),x=w*.5+r*Math.cos(theta),y=h*.5+(h*.55+12*hash(j))*Math.sin(theta);
+   if(x>0&&x<w&&y>0&&y<h)continue;star(c,x,y,.6+hash(j)*1.4,P,a,j%5===0?1:0)
+  }
+ }
+}
+function extraDivine(c,w,h,t,key,P,I){
+ const p=.72+.28*Math.sin(t*.85),cx=w*.5;
+ if(key==='black'){
+  // Absolute night: huge dark flowing mantle, with thin moonlight caught at its edges.
+  const rim={...P,rgb:[82,87,95]};bloom(c,cx,-1,w*.47,37,rim.rgb,.35*I);
+  for(let side of [-1,1]){
+   const e=side>0?w:0;
+   for(let j=0;j<2;j++){const fn=s=>[e+side*(8+6*j+9*Math.sin(s*9+t*.72+j)*Math.sin(Math.PI*s)),h+4-s*(h+12)];extraDarkRibbon(c,fn,10-2*j,t+j,.94*I,rim)}
+   const path=curve([e+side*6,h*.35],[e+side*28,-15],[cx+side*w*.16,-33],[cx+side*4,-7]);extraDarkRibbon(c,path,10,t, .95*I,rim)
+  }
+  // Three moving, occult arcs, no chromatic tint.
+  for(let j=0;j<3;j++)extraArc(c,cx,-1,25+j*7,15+j*4,.14*j,-Math.PI*.95+t*.34+j*.7,Math.PI*.81,rim,.76*I,.85);
+  extraParticles(c,w,h,t,rim,I,'orbit',28);
+ }else if(key==='scarlet'){
+  // Royal thunder: thick scarlet lightning travels around the card, not crimson flames.
+  bloom(c,w*.92,0,92,47,P.rgb,.42*I);bloom(c,0,h*.82,50,100,P.rgb,.35*I);
+  for(let side of [-1,1]){
+   const e=side>0?w:0;
+   for(let j=0;j<3;j++){const q=fract(t*.39+j*.33),pts=track(s=>[e+side*(7+5*j+5*Math.sin(s*34+t*3.7+j)+5*Math.sin(s*12-j)),h+6-(h+14)*s],46);
+    filament(c,pts,1.1+j*.2,P,(.34+.54*asFade(q))*I,j===2);
+    const at=pts[Math.floor(q*38)],length=10+8*hash(j);asStroke(c,[at,[at[0]+side*length*.65,at[1]-7],[at[0]+side*length,at[1]-14]],P,.74*asFade(q)*I,1)
+   }
+  }
+  // A blood-red corona of spear-like rays sweeps across the top.
+  for(let j=0;j<9;j++){const a=Math.PI+(j/8)*Math.PI,rr=11+13*Math.pow(Math.sin(t*1.2-j*.55),2),x=cx+w*.43*Math.cos(a),y=4+rr*Math.sin(a);asStroke(c,[[x,2],[x+6*Math.cos(a),y]],P,.9*I,.95)}
+  extraParticles(c,w,h,t,P,I,'orbit',28)
+ }else if(key==='white'){
+  // Halo of a seraph: individual feathers fan, fold and shed luminous snow.
+  bloom(c,cx,-4,w*.50,51,P.white,.31*I);bloom(c,0,h*.6,55,90,P.light,.14*I);
+  for(let side of [-1,1]){
+   const e=side>0?w:0;
+   for(let j=0;j<9;j++){const s=j/8,op=.69+.31*Math.sin(t*.92+s*2.2),x=e+side*(4+8*s),y=h*.76-s*h*.81;extraFeather(c,x,y,12+13*op,side*(.77+.49*s+.24*Math.sin(t+j*.32)),P,(.54+.36*s)*I)}
+   const wing=curve([e,h*.41],[e+side*26,h*.05],[cx+side*w*.28,-31],[cx+side*5,-10]);silk(c,wing,10,P,.47*I,t*1.1)
+  }
+  extraArc(c,cx,-8,37,15,0,Math.PI*.92,Math.PI*1.16,P,.85*I,1.3);
+  for(let j=0;j<16;j++){const u=fract(t*.19+j/16),x=w*(.10+.8*hash(j)),y=-28+u*31;star(c,x,y,1.1+hash(j),P,asFade(u)*I,j%5===0?1:0)}
+  extraParticles(c,w,h,t,P,I,'orbit',22)
+ }else{
+  // Solar forge: fluid molten loops stretch like solar prominences.
+  bloom(c,w*.85,-3,94,50,P.rgb,.41*I);bloom(c,0,h*.83,58,85,P.rgb,.28*I);
+  for(let side of [-1,1]){
+   const e=side>0?w:0;
+   for(let j=0;j<4;j++){const start=h*(.14+j*.22),len=h*.26,phase=t*.92+j*1.35;
+    const f=curve([e,start],[e+side*(14+12*p),start-len*.30],[e+side*(22+2*Math.sin(phase)),start-len*.80],[e,start-len]);
+    silk(c,f,7.5+Math.sin(phase)*2,P,.62*I,phase);filament(c,track(f),1.1,P,.78*I,true)
+   }
+  }
+  for(let j=0;j<5;j++){const f=curve([w*(.12+j*.17),2],[w*(.17+j*.17),-21-8*Math.sin(t+j)],[w*(.28+j*.13),-26],[w*(.31+j*.13),3]);silk(c,f,7.3,P,.55*I,t+j)}
+  extraParticles(c,w,h,t,P,I,'rise',28)
+ }
+}
+function extraCorrupted(c,w,h,t,key,P,I){
+ const dark=key==='black',white=key==='white',cx=w*.5;
+ const tint=dark?{...P,rgb:[28,28,33],light:[124,126,132],white:[185,187,194]}:white?{...P,rgb:[177,180,183],light:[221,224,226],white:[250,250,249]}:{...P,rgb:statusMix(P.rgb,[25,3,0],.42),light:statusMix(P.light,[185,43,32],.18)};
+ bloom(c,w*.97,0,68,74,tint.rgb,.26*I);bloom(c,0,h*.65,54,100,tint.rgb,.28*I);
+ if(dark){
+  // Living black tar, uneven claws stretch and curl back into their host.
+  for(let j=0;j<7;j++){const p=edgePoint((j+.36)/7,w,h),q=.35+.65*ease(cycle(t,4.6+j*.2,j*.17)),side=[-p.ny,p.nx],fn=s=>[p.x+p.nx*(34*q*s)+side[0]*Math.sin(s*10+t*.9+j)*12*Math.sin(s*Math.PI),p.y+p.ny*(34*q*s)+side[1]*Math.sin(s*10+t*.9+j)*12*Math.sin(s*Math.PI)];
+   extraDarkRibbon(c,fn,11,t+j,.98*I,tint);let [x,y]=fn(.73);
+   const branch=curve([x,y],[x+side[0]*8,y+side[1]*8],[x+p.nx*12,y+p.ny*12],[x+p.nx*18+side[0]*6,y+p.ny*18+side[1]*6]);extraDarkRibbon(c,branch,4.5,t+j,.88*I,tint)
+  }
+  for(let side of [-1,1]){const e=side>0?w:0,f=curve([e,h*.12],[e+side*23,h*.35],[e+side*4,h*.72],[e,h*.96]);extraDarkRibbon(c,f,11+3*Math.sin(t*.9+side),t,.98*I,tint);
+   for(let j=1;j<5;j++){const [x,y]=f(j/5),branch=curve([x,y],[x+side*10,y+5],[x+side*17,y+11],[x+side*19,y+19]);extraDarkRibbon(c,branch,5,t+j,.93*I,tint)}
+  }
+  extraParticles(c,w,h,t,tint,I,'fall',24)
+ }else if(white){
+  // Porcelain plague: a brittle pale crust grows, dark fractures split it.
+  for(let j=0;j<8;j++){const p=edgePoint((j+.25)/8,w,h),u=fract(t*.17+j*.13),n=[p.nx,p.ny],s=[-p.ny,p.nx],l=9+18*asFade(u);
+   for(let k=0;k<3;k++){let x=p.x+n[0]*l*.65+s[0]*(k-1)*8,y=p.y+n[1]*l*.65+s[1]*(k-1)*8;extraShard(c,x,y,(4+k*2)*(0.5+asFade(u)),t*.27+j+k,tint,.84*I);let pts=[[p.x,p.y],[x+n[0]*3+s[0]*4,y+n[1]*3+s[1]*4],[x+n[0]*8,y+n[1]*8]];asStroke(c,pts,tint,.74*I,.85)}
+  }
+  for(let side of [-1,1]){const e=side>0?w:0;const f=s=>[e+side*(5+7*Math.sin(s*20+t*.5)),h*s];extraDarkRibbon(c,f,5,t,.85*I,tint)}
+  extraParticles(c,w,h,t,tint,I,'fall',30)
+ }else if(key==='scarlet'){
+  // Red infection pumps through branching capillaries in rhythmic surges.
+  for(let side of [-1,1]){
+   const e=side>0?w:0;
+   for(let j=0;j<4;j++){const root=[e,h*(.10+j*.25)];const progress=.30+.70*Math.pow(Math.sin(t*1.18+j*.7),2);growTendril(c,root,[side,0],29+11*hash(j),8.2,tint,181+j,t,progress,8)}
+   const path=curve([e,h*.95],[e+side*24,h*.75],[e+side*3,h*.32],[e+side*9,0]);paintInkRibbon(c,track(path),11,tint,.93,t,.86)
+  }
+  for(let j=0;j<12;j++){const p=edgePoint(fract(t*.025+j*.083),w,h);const u=fract(t*.51+j*.084),r=2+6*asFade(u);pulseRing(c,p.x+p.nx*9,p.y+p.ny*9,r,tint,asFade(u)*.77*I,t,true)}
+  extraParticles(c,w,h,t,tint,I,'fall',23)
+ }else{
+  // Carbonized lacerations carry molten orange light beneath cracked black crust.
+  for(let j=0;j<8;j++){const p=edgePoint((j+.5)/8,w,h),a=.45+.55*Math.sin(t*.8+j)**2,s=[-p.ny,p.nx],fn=v=>[p.x+p.nx*(22+7*a)*v+s[0]*6*Math.sin(v*10+t+j),p.y+p.ny*(22+7*a)*v+s[1]*6*Math.sin(v*10+t+j)];
+   paintInkRibbon(c,track(fn),10,tint,.94,t+j,.92);brokenPath(c,fn,tint,203+j,t,I*.9)
+  }
+  for(let side of [-1,1]){const e=side>0?w:0;const f=s=>[e+side*(7+4*Math.sin(s*23+t*1.2)+5*Math.sin(s*8-t)),h*(.06+.88*s)];
+    paintInkRibbon(c,track(f),10+2*Math.sin(t+side),tint,.94,t,.86);brokenPath(c,f,tint,203+side,t,I*.85)
+  }
+  for(let j=0;j<15;j++){const u=fract(t*.39+j/15),p=edgePoint(hash(j+203),w,h);const x=p.x+p.nx*(5+u*22),y=p.y+p.ny*(5+u*22);extraShard(c,x,y,1.8+hash(j)*2.2,u*3+j,tint,asFade(u)*I,true);star(c,x+1,y-1,.9,tint,asFade(u)*I)}
+ }
+}
+function extraEntity(c,w,h,t,key,P,I){
+ const cx=w*.5,progress=fract(t/5.3+hash(P.seed)),a=asFade(progress);
+ bloom(c,cx,h,w*.47,32,P.rgb,.27*I);bloom(c,cx,0,w*.48,42,key==='black'?P.light:P.rgb,.27*I*a);
+ if(key==='black'){
+  // Chains of shadow shed their weight, rise, and gather into an unfinished dark crown.
+  const rim={...P,rgb:[75,78,85]};for(let side of [-1,1]){const e=side>0?w:0;
+   for(let j=0;j<3;j++){const u=fract(t*.19+j*.33),f=s=>[e+side*(5+6*j+7*Math.sin(s*10-t*.91+j)),h+8-(h+27)*s];extraDarkRibbon(c,f,8-j,t,.91*I,rim);const [x,y]=f(u);extraShard(c,x,y,5,t*.7+j,rim,asFade(u)*I,true)}
+   const crest=curve([e,-2],[e+side*15,-24],[cx+side*w*.16,-25],[cx+side*6,-15]);extraDarkRibbon(c,crest,8*a+3,t,.91*I,rim);
+  }
+  for(let j=0;j<7;j++){const u=fract(t*.28+j/7),x=cx+(j-3)*w*.106*(1-u),y=-2-u*24;extraShard(c,x,y,4+3*u,j+t*.34,rim,asFade(u)*I,true)}
+  extraParticles(c,w,h,t,rim,I,'rise',24)
+ }else if(key==='scarlet'){
+  // Pressure breaks consecutive limits: expanding red shock-fronts race up the sides.
+  for(let side of [-1,1]){const e=side>0?w:0;
+   for(let j=0;j<6;j++){const u=fract(t*.48+j/6),y=h+7-u*(h+20),length=6+17*asFade(u),pts=[[e,y+4],[e+side*length*.62,y-2],[e+side*length,y-5],[e+side*length*.5,y-9],[e,y-13]];asStroke(c,pts,P,asFade(u)*I,1.4);
+    bloom(c,e+side*length*.5,y,16,12,P.rgb,asFade(u)*.20*I)
+   }
+   const f=s=>[e+side*(8+7*Math.sin(s*18-t*2.6)),h+7-s*(h+19)];silk(c,f,8,P,.62*I,t*2)
+  }
+  for(let j=0;j<6;j++){const u=fract(t*.44+j*.166),x=cx+(j-2.5)*w*.14,y=-3-24*u;asStroke(c,[[x,y+10],[x+3*Math.sin(t+j),y],[x+6*Math.sin(t+j),y-5]],P,asFade(u)*I,1.15)}
+  star(c,cx,-19,2.3+3*a,P,.85*I,1);extraParticles(c,w,h,t,P,I,'rise',32)
+ }else if(key==='white'){
+  // The unformed angel climbs on broken ascending steps; feathers only emerge at the summit.
+  for(let side of [-1,1]){const e=side>0?w:0;
+   for(let j=0;j<8;j++){const u=fract(t*.21+j/8),x=e+side*(5+11*u),y=h+4-u*(h+25),wide=4+10*u;asStroke(c,[[x-side*2,y+6],[x,y],[x+side*wide,y],[x+side*wide,y-4]],P,asFade(u)*I,.95);
+    if(u>.72)extraFeather(c,x,y,11,side*.6,P,asFade(u)*I)
+   }
+   const beam=curve([e,h],[e+side*24,h*.77],[e+side*6,h*.20],[e,-17]);silk(c,beam,9,P,.47*I,t)
+  }
+  for(let j=0;j<7;j++){const u=fract(t*.23+j/7),x=cx+(j-3)*w*.12*(1-u),y=-1-u*26;extraFeather(c,x,y,7+5*u,(j-3)*.26,P,asFade(u)*I)}
+  star(c,cx,-24,2+2*a,P,.88*I,1);extraParticles(c,w,h,t,P,I,'rise',26)
+ }else{
+  // Fire climbs as a pair of accelerating jets, condenses, then ignites a new stage.
+  for(let side of [-1,1]){const e=side>0?w:0;
+   for(let j=0;j<4;j++){const u=fract(t*.33+j*.25),y=h+7-u*(h+24),x=e+side*(6+j*4);const f=curve([x,y+32],[x+side*5,y+11],[x+side*10*Math.sin(t*2+j),y-7],[x,y-20]);silk(c,f,8.5-j,P,asFade(u)*.83*I,t+j);filament(c,track(f),1.1,P,asFade(u)*I,true)}
+   const crest=curve([e,0],[e+side*9,-24],[cx+side*w*.18,-18],[cx+side*4,-23]);silk(c,crest,7.5,P,.62*I,t)
+  }
+  for(let j=0;j<9;j++){const u=fract(t*.52+j/9),x=cx+(j-4)*w*.083*(1-u),y=-1-27*u;asStroke(c,[[x,y+9],[x,y]],P,asFade(u)*I,1.1);star(c,x,y,1+hash(j)*1.1,P,asFade(u)*I,j%4===0?1:0)}
+  star(c,cx,-22,2.5+2.5*a,P,.95*I,1);extraParticles(c,w,h,t,P,I,'rise',29)
+ }
+}
+function paintExtraOuter(c,w,h,pad,t,key,status,I=1){
+ const P=extraAuraProfiles[key];c.save();c.translate(pad,pad);
+ if(status==='divindade')extraDivine(c,w,h,t,key,P,I);
+ else if(status==='corrompido')extraCorrupted(c,w,h,t,key,P,I);
+ else if(status==='entidade')extraEntity(c,w,h,t,key,P,I);
+ c.restore()
+}
+function paintExtraInner(c,w,h,t,key,status,I=1){
+ const P=extraAuraProfiles[key],black=key==='black';c.save();c.beginPath();c.rect(0,0,w,h);c.clip();
+ const pulse=.65+.35*Math.sin(t*.83)**2;
+ if(black){
+  bloom(c,w*.90,0,w*.55,112,[0,0,0],.45*I);bloom(c,0,h,w*.5,67,P.light,.075*I*pulse);
+ }else{
+  bloom(c,w*.97,0,w*.57,110,P.rgb,(status==='corrompido'?.11:.18)*I*pulse);bloom(c,0,h,w*.48,66,P.light,.09*I)
+ }
+ if(status==='corrompido'){
+  for(let j=0;j<3;j++){const f=curve([w+2,h*.19+j*25],[w-24,h*.21+j*25],[w-4,h*.32+j*25],[w-15,h*.37+j*25]);if(black)extraDarkRibbon(c,f,5,t+j,.79*I,P);else paintInkRibbon(c,track(f,24),4.3,P,.57,t+j,.58)}
+ }else if(status==='entidade'){
+  for(let j=0;j<4;j++){const u=fract(t*.31+j*.25),x=j%2?w-6:7,y=h+14-u*(h+28);asStroke(c,[[x,y+14],[x,y]],P,asFade(u)*.43*I,.7)}
+ }else{
+  const f=curve([w*.61,0],[w*.83,6],[w-6,29],[w+3,52]);filament(c,track(f),.8,P,.24*I,true)
+ }
+ c.restore()
+}
+
+export const divineAuraAccents = Object.freeze([...Object.keys(recipes),...Object.keys(extraAuraProfiles)]);
+export const specialAuraAccents = Object.freeze([...Object.keys(conceptualProfiles),...Object.keys(extraAuraProfiles)]);
+export const entityAuraAccents = Object.freeze([...Object.keys(ascensionProfiles),...Object.keys(extraAuraProfiles)]);
 
 /** Keep the original divine recipes unchanged; the entity status uses the approved ascension animation. */
 export function paintNpcOuter(ctx,width,height,pad,time,theme,status,intensity=1){
+ if(isExtraAura(theme)){paintExtraOuter(ctx,width,height,pad,time,theme,status,intensity);return}
  if(status==="corrompido")paintCorruptedConcept(ctx,width,height,pad,time,theme,intensity);
  else if(status==="entidade")paintAscendedOuter(ctx,width,height,pad,time,theme,intensity);
  else if(status==="divindade")paintOuter(ctx,width,height,pad,time,theme,intensity);
 }
 export function paintNpcInner(ctx,width,height,time,theme,status,intensity=1){
+ if(isExtraAura(theme)){paintExtraInner(ctx,width,height,time,theme,status,intensity);return}
  if(status==="corrompido")paintCorruptedInner(ctx,width,height,time,theme,intensity);
  else if(status==="entidade")paintAscendedInner(ctx,width,height,time,theme,intensity);
  else if(status==="divindade")paintInner(ctx,width,height,time,theme,intensity);
