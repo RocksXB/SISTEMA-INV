@@ -2,6 +2,7 @@ import type { User } from "firebase/auth";
 import { collection, doc, documentId, getDocsFromServer, query, runTransaction, where } from "firebase/firestore";
 import { isNpcAccent, type NpcAccent } from "../config/npcAccents";
 import { db } from "../lib/firebase";
+import { isExternalImageUrl } from "../utils/externalImageUrl";
 
 const endpoint = "/api/aparicoes";
 export type NpcField = [string, string];
@@ -27,7 +28,8 @@ export type NpcEdit = {
   name: string;
   accent: NpcAccent;
   fields: NpcField[];
-  imageAction: "manter" | "original" | "trocar";
+  imageAction: "manter" | "original" | "trocar" | "link";
+  imageUrl?: string;
   ageReferenceDate?: string;
 };
 
@@ -125,7 +127,7 @@ export async function clearPortraitSession() {
 }
 
 export function portraitSrc(key: string) {
-  return `${endpoint}/retratos/${encodeURIComponent(key)}`;
+  return isExternalImageUrl(key) ? key : `${endpoint}/retratos/${encodeURIComponent(key)}`;
 }
 
 export async function saveNpc(user: User, original: Npc, edit: NpcEdit, photo?: Blob): Promise<Npc> {
