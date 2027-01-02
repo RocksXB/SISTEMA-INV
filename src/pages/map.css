@@ -103,6 +103,10 @@
 .atlas-line { flex-wrap:nowrap; align-items:start; }
 .atlas-line input { flex:1; }
 .atlas-line button { flex:none; }
+.atlas-link-entry { display:grid; gap:8px; min-width:0; }
+.atlas-link-entry .atlas-actions { justify-content:flex-start; gap:8px; }
+.atlas-link-direct:not(:disabled) { color:var(--cyan); border-color:currentColor; }
+.atlas-preview-error { display:grid; place-items:center; width:100%; height:100%; padding:8px; text-align:center; color:#a7c1ce; font-size:11px; }
 .atlas-field textarea { flex:1.8; }
 .atlas-strip { margin:10px 0; }
 .atlas-strip>button,.atlas-strip>div { background:#04111c; position:relative; width:94px; height:78px; padding:0; border:1px solid var(--border); overflow:hidden; border-radius:5px; }

@@ -21,7 +21,10 @@ function setup(role = "admin", parents = new Map()) {
   };
   let stored;
   let conflict = false;
+  const fetched = [];
   vi.stubGlobal("fetch", async (url, options) => {
+    fetched.push(url);
+    if (!url.startsWith("https://firestore.googleapis.com/")) throw Error("Unexpected remote fetch");
     if (url.includes("/users/")) return Response.json({fields:{role:{stringValue:role}}});
     if (url.endsWith(":beginTransaction")) return Response.json({ transaction: "abc==" });
     if (url.endsWith(":rollback")) return Response.json({});
@@ -50,14 +53,14 @@ function setup(role = "admin", parents = new Map()) {
   const send = async (data, method = "PUT") => {
     const form = new FormData();
     form.set("entry", JSON.stringify(data));
-    form.set("new-0", photo, "cover.png");
+    if (data.images?.includes("new-0")) form.set("new-0", photo, "cover.png");
     const request = new Request("https://example.org/api/aparicoes/mapa/" + id, {
       method, body: method === "PUT" ? form : undefined,
       headers: { Authorization: "Bearer test." + btoa(JSON.stringify({ sub: "tester" })).replace(/=+$/, "") + ".test", "X-Revision": String(data.revision) },
     });
     return onRequest({ request, params: { path: ["mapa", id] }, env: { APARICOES_MEDIA: bucket } });
   };
-  return { send, objects, forceConflict: () => { conflict = true; }, used: async () => (await objects.get("_cota_retratos").json()).used };
+  return { send, objects, fetched, payload: () => JSON.parse(stored.fields.payload.stringValue), forceConflict: () => { conflict = true; }, used: async () => (await objects.get("_cota_retratos").json()).used };
 }
 afterEach(() => vi.unstubAllGlobals());
 
@@ -96,6 +99,51 @@ describe("imagens do mapa", () => {
     expect(await used()).toBe(photo.size);
     expect((await send({ revision: 3 }, "DELETE")).status).toBe(200);
     expect(await used()).toBe(0);
+  });
+  it("grava GIF e imagem externa sem buscar a URL nem criar objetos no R2", async () => {
+    const { send, objects, fetched, payload } = setup();
+    const images = ["https://i.imgur.com/demo.gif", "https://cdn.example.org/image?id=123"];
+    expect((await send({ ...entry, images })).status).toBe(200);
+    expect(payload().images).toEqual(images);
+    expect(objects.size).toBe(0);
+    expect(fetched.every(url => url.startsWith("https://firestore.googleapis.com/"))).toBe(true);
+    expect((await send({ ...entry, images: [...images].reverse(), revision: 1 })).status).toBe(200);
+    expect(payload().images).toEqual([...images].reverse());
+    expect((await send({ revision: 2 }, "DELETE")).status).toBe(200);
+    expect(objects.size).toBe(0);
+  });
+  it("permite capa externa para pasta", async () => {
+    const { send, objects, payload } = setup();
+    const images = ["https://i.imgur.com/cover.gif"];
+    expect((await send({ ...entry, kind: "folder", images })).status).toBe(200);
+    expect(payload().images).toEqual(images);
+    expect(objects.size).toBe(0);
+  });
+  it("mistura link e upload, mantendo ordem e liberando apenas a cota de arquivos", async () => {
+    const { send, objects, payload, used } = setup();
+    const external = "https://i.imgur.com/photo.gif";
+    expect((await send({ ...entry, images: [external, "new-0"] })).status).toBe(200);
+    const [url, key] = payload().images;
+    expect(url).toBe(external);
+    expect(objects.has(key)).toBe(true);
+    expect(await used()).toBe(photo.size);
+    expect((await send({ ...entry, images: [key, external], revision: 1 })).status).toBe(200);
+    expect(payload().images).toEqual([key, external]);
+    expect(await used()).toBe(photo.size);
+    expect((await send({ ...entry, images: [external], revision: 2 })).status).toBe(200);
+    expect(objects.has(key)).toBe(false);
+    expect(await used()).toBe(0);
+  });
+  it.each([
+    "http://i.imgur.com/photo.gif", "javascript:alert(1)", "data:image/gif;base64,AA",
+    "https://user:pass@i.imgur.com/photo.gif", "https://127.0.0.1/photo.gif",
+    "https://localhost/photo.gif", "https://device.local/pic.png",
+    "https://cdn.example.org:8443/pic.png", "https://example.org/" + "a".repeat(2048),
+    "map-42d4d247-8b33-45f9-ab1e-d4977df94211-42d4d247-8b33-45f9-ab1e-d4977df94212.gif",
+  ])("rejeita referências inválidas ou de outro local (%s)", async image => {
+    const { send, objects } = setup();
+    expect((await send({ ...entry, images: [image] })).status).toBe(400);
+    expect(objects.size).toBe(0);
   });
   it("desfaz o envio se outra edição vencer a disputa", async () => {
     const { send, objects, forceConflict, used } = setup();

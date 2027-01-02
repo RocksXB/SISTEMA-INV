@@ -1,4 +1,4 @@
-import { mapId, mapImage, maxBatch, validEntry } from "../utils/mapEntry.ts";
+import { isExternalMapImage, mapId, mapImage, maxBatch, validEntry } from "../utils/mapEntry.ts";
 import { releaseUnusedBytes, removeTrackedPortrait, reservePortraitBytes } from "./aparicoesQuota.js";
 
 export async function updateMap(request, bucket, id, { firestore, json, readForm, sniffImage, maxImage }) {
@@ -45,7 +45,7 @@ export async function updateMap(request, bucket, id, { firestore, json, readForm
   const images = [];
   let bytes = 0;
   for (const key of entry.images) {
-    if (oldKeys.includes(key)) {
+    if (oldKeys.includes(key) || isExternalMapImage(key)) {
       images.push(key);
       continue;
     }

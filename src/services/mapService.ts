@@ -1,8 +1,12 @@
 import { collection, onSnapshot } from "firebase/firestore";
 import type { User } from "firebase/auth";
 import { db } from "../lib/firebase";
-import { mapImage, maxBatch, validEntry, type MapEntry } from "../utils/mapEntry";
-import { refreshPortraitSession } from "./aparicoesService";
+import { isExternalMapImage, isStoredMapImage, maxBatch, validEntry, type MapEntry } from "../utils/mapEntry";
+import { portraitSrc, refreshPortraitSession } from "./aparicoesService";
+
+export function mapPictureSrc(image: string) {
+  return isExternalMapImage(image) ? image : portraitSrc(image);
+}
 
 export function watchMap(user: User, receive: (entries: MapEntry[]) => void, fail: () => void) {
   let active = true;
@@ -22,7 +26,7 @@ export function watchMap(user: User, receive: (entries: MapEntry[]) => void, fai
         const { payload, revision } = record.data();
         try {
           const entry: MapEntry = { ...JSON.parse(payload), revision, id: record.id };
-          if (validEntry(entry) && entry.images.every(key => mapImage.test(key))) entries.push(entry);
+          if (validEntry(entry) && entry.images.every(isStoredMapImage)) entries.push(entry);
         } catch { /* Ignore a malformed manual record without hiding the rest. */ }
       }
       receive(entries);

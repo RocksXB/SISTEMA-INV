@@ -2,21 +2,26 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ImagePlus, Link2, Plus, Star, X } from "lucide-react";
 import { Modal } from "../../components/Ui";
 import { npcAccents, type NpcAccent } from "../../config/npcAccents";
-import { fetchNpcImage, normalizeNpcText, portraitSrc } from "../../services/aparicoesService";
-import { maxImages, type MapEntry } from "../../utils/mapEntry";
+import { fetchNpcImage, normalizeNpcText } from "../../services/aparicoesService";
+import { mapPictureSrc } from "../../services/mapService";
+import { maxImages, maxMapImageUrlLength, normalizeMapImageUrl, type MapEntry } from "../../utils/mapEntry";
 import type { MapTree } from "../../utils/mapTree";
 import { portraitSourceLimit, prepareNpcPortrait } from "../aparicoes/portraitCompression";
 
 type Picture = string | Blob;
 function Preview({ picture }: { picture: Picture }) {
   const [url, setUrl] = useState("");
+  const [failed, setFailed] = useState("");
   useEffect(() => {
     if (typeof picture === "string") return;
     const src = URL.createObjectURL(picture);
     setUrl(src);
     return () => URL.revokeObjectURL(src);
   }, [picture]);
-  return <img src={typeof picture === "string" ? portraitSrc(picture) : url || undefined} alt="" />;
+  const src = typeof picture === "string" ? mapPictureSrc(picture) : url;
+  return src && failed !== src
+    ? <img src={src} alt="" referrerPolicy="no-referrer" onError={() => setFailed(src)} />
+    : <div className="atlas-preview-error">{failed === src && src ? "Imagem indisponível" : "Carregando…"}</div>;
 }
 
 type Props = {
@@ -63,6 +68,23 @@ export function MapEditor({ initial, tree, categories, onClose, onSave }: Props)
       setError(cause instanceof Error ? cause.message : "Não foi possível adicionar a imagem.");
     } finally { setBusy(""); }
   }
+  function externalLink(): string {
+    const url = normalizeMapImageUrl(link);
+    if (!url) throw Error("Informe um link HTTPS direto de uma imagem ou GIF.");
+    if (photos.length >= limit) throw Error("Limite de " + limit + (folder ? " capa." : " imagens por local."));
+    if (photos.includes(url)) throw Error("Esta imagem já está na galeria.");
+    return url;
+  }
+  function addExternal() {
+    setError("");
+    try {
+      setPhotos([...photos, externalLink()]);
+      setLink("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Link inválido.");
+    }
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || !entry.name.trim()) return;
@@ -75,7 +97,7 @@ export function MapEditor({ initial, tree, categories, onClose, onSave }: Props)
     setBusy("Salvando…");
     setError("");
     try {
-      const extra = link.trim() ? await prepare([await fetchNpcImage(link, portraitSourceLimit(compress))]) : [];
+      const extra = link.trim() ? [externalLink()] : [];
       await onSave({ ...entry, name: entry.name.trim(), category: entry.category.trim() }, [...photos, ...extra]);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Não foi possível salvar.");
@@ -124,12 +146,17 @@ export function MapEditor({ initial, tree, categories, onClose, onSave }: Props)
                 <option value="auto">Comprimir automaticamente</option><option value="original">Manter original</option>
               </select>
             </div>
-            <div className="atlas-line">
-              <input type="url" value={link} placeholder="Link direto da imagem (https://…)" aria-label="Link da imagem"
+            <div className="atlas-link-entry">
+              <input type="url" value={link} maxLength={maxMapImageUrlLength}
+                placeholder="Link direto da imagem ou GIF (https://…)" aria-label="Link da imagem"
                 onChange={e => setLink(e.target.value)} />
-              <button className="atlas-btn" type="button" disabled={!link.trim()} onClick={() => void add()}><Link2 /> Importar</button>
+              <div className="atlas-actions">
+                <button className="atlas-btn atlas-link-direct" type="button" disabled={!link.trim()} onClick={addExternal}><Link2 /> Usar link</button>
+                <button className="atlas-btn" type="button" disabled={!link.trim()} onClick={() => void add()} title="Cria uma cópia no armazenamento do sistema">Importar cópia</button>
+              </div>
+              <small>Usar link mantém a imagem no site de origem (sem ocupar R2). No Imgur, copie o endereço direto da imagem ou GIF, não o álbum.</small>
             </div>
-            <small>{compress ? "Até 24 MB por arquivo antes da compressão. Animações até 8 MB." : "Até 8 MB por arquivo."} Até 16 MB por envio.</small>
+            <small>Envio de arquivo ou importação: {compress ? "até 24 MB por arquivo antes da compressão. Animações até 8 MB." : "até 8 MB por arquivo."} Até 16 MB por envio.</small>
           </>}
         </section>
         <label>Descrição<textarea rows={folder ? 3 : 5} maxLength={16000} value={entry.description}
