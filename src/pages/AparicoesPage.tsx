@@ -69,7 +69,7 @@ function NpcCard({ npc, topic, campaignDate, onEdit, onNotes }: { npc: Npc; topi
       <header className="npc-card-head">
         <div className="npc-portrait">
           <span aria-hidden="true">{npc.name.split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase()}</span>
-          {npc.image && !imageFailed && <img src={portraitSrc(npc.image)} alt="" loading="lazy" onError={() => setImageFailed(true)} />}
+          {npc.image && !imageFailed && <img src={portraitSrc(npc.image)} alt="" referrerPolicy="no-referrer" loading="lazy" onError={() => setImageFailed(true)} />}
         </div>
         <div>
           <p className="npc-topic">{topic}</p>

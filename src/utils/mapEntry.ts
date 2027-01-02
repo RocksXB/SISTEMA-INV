@@ -1,32 +1,13 @@
 import { isNpcAccent, type NpcAccent } from "../config/npcAccents";
+import { isExternalImageUrl } from "./externalImageUrl";
 
 export const mapId = /^[a-f0-9-]{36}$/;
 export const mapImage = /^map-[a-f0-9-]{36}-[a-f0-9-]{36}\.(webp|jpg|png|gif)$/;
-export const maxMapImageUrlLength = 2048;
+export { maxExternalImageUrlLength as maxMapImageUrlLength, normalizeExternalImageUrl as normalizeMapImageUrl,
+  isExternalImageUrl as isExternalMapImage } from "./externalImageUrl";
 export const maxImages = 8;
-
-// External images are browser-only HTTPS links. Never accept credentials,
-// local network addresses, nonstandard ports, or non-HTTP image schemes.
-export function normalizeMapImageUrl(input: string): string | null {
-  const value = input.trim();
-  if (!/^https:\/\//i.test(value) || value.length > maxMapImageUrlLength ||
-      value.includes("\\") || Array.from(value).some(char => char.charCodeAt(0) <= 32 || char.charCodeAt(0) === 127)) return null;
-  try {
-    const url = new URL(value);
-    const host = url.hostname.toLowerCase().replace(/\.$/, "");
-    if (url.protocol !== "https:" || url.username || url.password || url.port ||
-        !host.includes(".") || /^\d+(?:\.\d+){3}$/.test(host) || host.includes(":") ||
-        /(?:^|\.)(?:localhost|local|internal|lan|home|test|invalid)$/.test(host)) return null;
-    return url.href.length <= maxMapImageUrlLength ? url.href : null;
-  } catch { return null; }
-}
-
-export function isExternalMapImage(value: unknown): value is string {
-  return typeof value === "string" && normalizeMapImageUrl(value) === value;
-}
-
 export function isStoredMapImage(value: unknown): value is string {
-  return typeof value === "string" && (mapImage.test(value) || isExternalMapImage(value));
+  return typeof value === "string" && (mapImage.test(value) || isExternalImageUrl(value));
 }
 export const maxBatch = 16 * 1024 * 1024;
 export type MapEntry = {

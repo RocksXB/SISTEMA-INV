@@ -7,6 +7,13 @@ import { kinds, vertical, tieLabel, type Family, type Member, type Tie } from ".
 type View = { x: number; y: number; scale: number };
 type Drag = { pointer: number; x: number; y: number; start: View; member?: Member; moved: boolean; port: boolean };
 
+function FamilyPortrait({ image }: { image?: string }) {
+  const [failed, setFailed] = useState("");
+  return image && failed !== image
+    ? <img src={portraitSrc(image)} alt="" referrerPolicy="no-referrer" draggable={false} onError={() => setFailed(image)} />
+    : <UserRound />;
+}
+
 function fit(members: Member[], el: HTMLElement): View {
   const xs = members.map(m => m.x), ys = members.map(m => m.y);
   const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
@@ -135,7 +142,7 @@ export default function Board({ tree, cards, edit, move, select, reset, link, in
           const active = source === m.id || wire?.target === m.id || wire?.start.id === m.id;
           return <button key={m.id} data-id={m.id} className={"kin-node"+(dead ? " fallen" : "")+(active ? " kin-active" : "")}
             title={npc?.name} style={{ left: m.x, top: m.y }} onClick={e => { if (!e.detail) activate(m.id,false); }}>
-            {npc?.image ? <img src={portraitSrc(npc.image)} alt="" draggable={false}/> : <UserRound/>}
+            <FamilyPortrait image={npc?.image} />
             <strong>{npc?.name || "Indisponível"}</strong>
           </button>;
         })}

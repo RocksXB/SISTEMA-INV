@@ -1,5 +1,6 @@
 import { updateMap } from "../../../src/server/map.js";
 import { mapId, mapImage } from "../../../src/utils/mapEntry.ts";
+import { isExternalImageUrl, maxExternalImageUrlLength } from "../../../src/utils/externalImageUrl.ts";
 import { isNpcAccent } from "../../../src/config/npcAccents.ts";
 import { parseCampaignDate } from "../../../src/features/calendar/campaignDates.ts";
 import { removeTrackedPortrait, reservePortraitBytes } from "../../../src/server/aparicoesQuota.js";
@@ -140,18 +141,20 @@ async function readEdit(request) {
     const form = await readForm(request, maxImage);
     if (!form) return null;
     const raw = form.get("ficha");
-    if (typeof raw !== "string" || raw.length > 36000) return null;
+    if (typeof raw !== "string" || raw.length > 36000 + maxExternalImageUrlLength + 20) return null;
     const edit = JSON.parse(raw);
     const file = form.get("retrato");
     if (!edit || typeof edit.name !== "string" || !edit.name.trim() || edit.name.length > 150 ||
       !isNpcAccent(edit.accent) || !Number.isSafeInteger(edit.revision) || edit.revision < 0 ||
       (edit.ageReferenceDate !== undefined && !parseCampaignDate(edit.ageReferenceDate)) ||
-      !["manter","original","trocar"].includes(edit.imageAction) ||
+      !["manter","original","trocar","link"].includes(edit.imageAction) ||
       !Array.isArray(edit.fields) || edit.fields.length > 32 ||
       edit.fields.some((pair) => !Array.isArray(pair) || pair.length !== 2 ||
         typeof pair[0] !== "string" || !pair[0].trim() || pair[0].length > 80 ||
         typeof pair[1] !== "string" || pair[1].length > 1000)) return null;
     if (edit.imageAction === "trocar" && (!(file instanceof Blob) || !file.size || file.size > maxImage)) return null;
+    if (edit.imageAction !== "trocar" && file !== null) return null;
+    if (edit.imageAction === "link" ? !isExternalImageUrl(edit.imageUrl) : edit.imageUrl !== undefined) return null;
     return {edit, file};
   } catch {
     return null;
@@ -222,7 +225,8 @@ async function updateCard(request, bucket, id) {
     ageReferenceDate:edit.ageReferenceDate ?? previous?.ageReferenceDate,
     fields:edit.fields.map(([label,value]) => [label.trim(),value.trim()]),
     accent:edit.accent,
-    image:uploaded ?? (edit.imageAction === "original" ? baseline?.image : previous?.image),
+    image:uploaded ?? (edit.imageAction === "link" ? edit.imageUrl :
+      edit.imageAction === "original" ? baseline?.image : previous?.image),
   };
   const precondition = stored ? `currentDocument.updateTime=${encodeURIComponent(stored.updateTime)}` : "currentDocument.exists=false";
   const saved = await fetch(`${url}?${precondition}`, {

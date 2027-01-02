@@ -5,12 +5,13 @@ import { npcAccents, type NpcAccent } from "../../config/npcAccents";
 import { ageText, birthdayLabel, birthText, isBirthdayField, npcBirthday, parseBirthday } from "../calendar/npcBirthdays";
 import { isStatusField, npcStatusLabels, specialStatus, type NpcStatus } from "./npcStatus";
 import { prepareNpcPortrait, portraitSourceLimit } from "./portraitCompression";
+import { maxExternalImageUrlLength, normalizeExternalImageUrl } from "../../utils/externalImageUrl";
 import {
   addNpc, fetchNpcImage, normalizeNpcText, portraitSrc, saveNpc,
   type Npc, type NpcField, type NpcTopic,
 } from "../../services/aparicoesService";
 
-type PhotoChoice = "manter" | "arquivo" | "link" | "original";
+type PhotoChoice = "manter" | "arquivo" | "link" | "importar" | "original";
 
 export function NpcEditor({ npc, user, topics, creating, campaignDate, onClose, onSave }: {
   npc: Npc;
@@ -42,12 +43,14 @@ export function NpcEditor({ npc, user, topics, creating, campaignDate, onClose, 
   const [choice, setChoice] = useState<PhotoChoice>("manter");
   const [file, setFile] = useState<File>();
   const [link, setLink] = useState("");
+  const [failedPreview, setFailedPreview] = useState("");
   const [compress, setCompress] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const fieldCount = fields.length + (birthdayChanged ? Number(!!birthday.trim()) : storedBirthdays.length);
   const originalPicture = npc.originalImage || (npc.revision == null ? npc.image : undefined);
-  const picture = choice === "original" ? originalPicture : npc.image;
+  const external = choice === "link" ? normalizeExternalImageUrl(link) : null;
+  const picture = choice === "link" ? external : choice === "original" ? originalPicture : npc.image;
   const statusRows = fields.filter((row) => isStatusField(row.label));
   const specialRow = statusRows.find((row) => specialStatus(row.value));
   const selectedStatus = specialRow ? specialStatus(specialRow.value) : undefined;
@@ -107,15 +110,17 @@ export function NpcEditor({ npc, user, topics, creating, campaignDate, onClose, 
     setBusy(true);
     setError("");
     try {
-      const source = choice === "link" ? await fetchNpcImage(link, portraitSourceLimit(compress)) : choice === "arquivo" ? file : undefined;
-      if ((choice === "arquivo" || choice === "link") && !source?.size) {
+      if (choice === "link" && !external) throw new Error("Informe um link HTTPS direto de uma imagem ou GIF.");
+      const source = choice === "importar" ? await fetchNpcImage(link, portraitSourceLimit(compress)) : choice === "arquivo" ? file : undefined;
+      if ((choice === "arquivo" || choice === "importar") && !source?.size) {
         throw new Error("Selecione uma imagem para o retrato.");
       }
       const photo = source ? await prepareNpcPortrait(source, compress) : undefined;
       const edit = {
         name: name.trim(), accent, fields: trimmed,
         ageReferenceDate: creating || ageText(trimmed) !== ageText(npc.fields) ? campaignDate : npc.ageReferenceDate,
-        imageAction: photo ? "trocar" : choice === "original" ? "original" : "manter",
+        imageAction: external ? "link" : photo ? "trocar" : choice === "original" ? "original" : "manter",
+        ...(external ? { imageUrl: external } : {}),
       } as const;
       onSave(creating ? await addNpc(user, npc.id, topic, edit, photo) : await saveNpc(user, npc, edit, photo));
     } catch (cause) {
@@ -166,19 +171,26 @@ export function NpcEditor({ npc, user, topics, creating, campaignDate, onClose, 
               </div>
             </fieldset>
             <div className="npc-edit-photo">
-              {picture && <img src={portraitSrc(picture)} alt="" />}
+              {picture && (failedPreview === picture
+                ? <span className="npc-edit-preview-error">Prévia indisponível</span>
+                : <img src={portraitSrc(picture)} alt="" referrerPolicy="no-referrer" onError={() => setFailedPreview(picture)} />)}
               <div>
                 <label>Retrato
                   <select value={choice} onChange={(e) => setChoice(e.target.value as PhotoChoice)}>
                     <option value="manter">{creating ? "Sem retrato por enquanto" : "Manter retrato atual"}</option>
                     <option value="arquivo">Enviar arquivo do computador</option>
-                    <option value="link">Importar imagem de link</option>
+                    <option value="link">Usar link externo (sem R2)</option>
+                    <option value="importar">Importar cópia do link</option>
                     {originalPicture && <option value="original">Usar retrato original</option>}
                   </select>
                 </label>
                 {choice === "arquivo" && <label>Arquivo<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" required onChange={(e) => setFile(e.target.files?.[0])} /></label>}
-                {choice === "link" && <label>Link direto da imagem<input type="url" value={link} placeholder="https://…" required onChange={(e) => setLink(e.target.value)} /></label>}
-                {(choice === "link" || choice === "arquivo") && <>
+                {(choice === "link" || choice === "importar") && <label>Link direto da imagem ou GIF
+                  <input type="url" value={link} placeholder="https://…" required maxLength={choice === "link" ? maxExternalImageUrlLength : undefined}
+                    onChange={(e) => setLink(e.target.value)} />
+                  {choice === "link" && <small>O endereço é salvo sem copiar a imagem para o R2. Use o link direto, não a página de álbum.</small>}
+                </label>}
+                {(choice === "importar" || choice === "arquivo") && <>
                   <label>Qualidade do envio
                     <select value={compress ? "comprimir" : "original"} onChange={(event) => setCompress(event.target.value === "comprimir")}>
                       <option value="comprimir">Comprimir automaticamente</option>

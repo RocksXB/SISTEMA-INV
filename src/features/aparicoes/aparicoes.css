@@ -329,6 +329,7 @@
 .npc-edit-photo > div { min-width: 0; flex: 1; display: grid; gap: 5px; }
 .npc-edit-photo img { width: 58px; height: 76px; object-fit: cover; border: 1px solid var(--border); }
 .npc-edit-photo small { color: var(--muted); }
+.npc-edit-preview-error { display:grid; place-items:center; flex:0 0 58px; width:58px; height:76px; padding:4px; text-align:center; font-size:10px; color:var(--muted); border:1px solid var(--border); }
 .npc-fields-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .npc-fields-title h3 { margin: 0; font-size: 14px; }
 .npc-edit-fields { display: grid; gap: 7px; }
