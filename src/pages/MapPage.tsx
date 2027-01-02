@@ -5,8 +5,8 @@ import { ErrorState, Loading, Modal } from "../components/Ui";
 import { npcAccentInk } from "../config/npcAccents";
 import { useAuth } from "../features/auth/AuthContext";
 import { MapEditor } from "../features/map/MapEditor";
-import { normalizeNpcText, portraitSrc } from "../services/aparicoesService";
-import { changeMap, watchMap } from "../services/mapService";
+import { normalizeNpcText } from "../services/aparicoesService";
+import { changeMap, mapPictureSrc, watchMap } from "../services/mapService";
 import { compareCatalogEntries, type CatalogSort } from "../utils/catalogSort";
 import type { MapEntry } from "../utils/mapEntry";
 import { mapTree } from "../utils/mapTree";
@@ -31,7 +31,7 @@ export default function MapPage() {
 
 function Picture({ image, alt = "" }: { image: string; alt?: string }) {
   const [failed, setFailed] = useState("");
-  return image && failed !== image ? <img src={portraitSrc(image)} alt={alt} loading="lazy" onError={() => setFailed(image)} />
+  return image && failed !== image ? <img src={mapPictureSrc(image)} alt={alt} referrerPolicy="no-referrer" loading="lazy" onError={() => setFailed(image)} />
     : <span className="atlas-placeholder"><Compass aria-hidden="true" /></span>;
 }
 
